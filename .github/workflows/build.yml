@@ -17,7 +17,7 @@ jobs:
         with:
           gradle-version: 8.9
       - name: Build
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: dataku-debug-apk
