@@ -136,10 +136,12 @@ class BlockVpnService : VpnService() {
             .addRoute("0.0.0.0", 0)
             .addAddress("fd00:da7a::1", 128)
             .addRoute("::", 0)
+        var registered = 0
         targets.forEach {
-            try { builder.addAllowedApplication(it) } catch (_: PackageManager.NameNotFoundException) {}
+            try { builder.addAllowedApplication(it); registered++ } catch (_: PackageManager.NameNotFoundException) {}
         }
 
+        if (!VpnPolicy.canEstablish(registered)) { closeTun(); return }
         val fresh = try { builder.establish() } catch (e: Exception) { null }
         if (fresh == null) {
             // Izin VPN dicabut atau belum diberikan.
