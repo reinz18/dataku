@@ -100,7 +100,7 @@ class BlockVpnService : VpnService() {
                     onCellular,
                     screenOn
                 ) { all, manual, mode, cellular, screen ->
-                    val auto = if (cellular) all else manual
+                    val auto = VpnPolicy.targets(all.toSet(), manual.toSet(), mode, cellular)
                     val saver = cellular && mode == "SAVER" && !screen
                     Triple(auto.toSet(), saver, Unit)
                 }
