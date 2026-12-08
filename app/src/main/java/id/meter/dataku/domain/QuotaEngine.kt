@@ -45,7 +45,7 @@ class QuotaEngine @Inject constructor(
     }
 
     suspend fun evaluate(now: Long = System.currentTimeMillis()) {
-        val plan = db.plan().get() ?: return
+        val plan = db.plan().get() ?: run { db.appPolicy().releaseAuto(); return }
         var snap = snapshot(now) ?: return
 
         if (snap.state == QuotaState.EXPIRED) {
@@ -67,6 +67,10 @@ class QuotaEngine @Inject constructor(
                 notifier.alert(ID_OVER, ctx.getString(R.string.app_name), ctx.getString(R.string.kuota_habis), 100)
             }
         }
+        val thresholds = db.plan().thresholds(plan.id)
+        if (db.mode().get()?.mode == "PROTECT" && thresholds.any { it.action == "BLOCK" && snap.usedPct >= it.percent }) {
+            db.appPolicy().blockAllExcept(db.appPolicy().bypassList() + systemPackages(), "AUTO_THRESHOLD")
+        } else db.appPolicy().releaseAuto()
         if (snap.state != QuotaState.EXPIRED) {
             db.plan().thresholds(plan.id)
                 .sortedBy { it.percent }
@@ -80,8 +84,7 @@ class QuotaEngine @Inject constructor(
     private suspend fun fireOnce(
         planId: Int, level: Int, resetAt: Long, now: Long, action: suspend () -> Unit
     ) {
-        if (db.plan().alreadyFired(planId, level, resetAt)) return
-        db.plan().markFired(ThresholdFired(planId, level, resetAt, now))
+        if (db.plan().markFired(ThresholdFired(planId, level, resetAt, now)) == -1L) return
         action()
     }
 
