@@ -9,7 +9,7 @@ plugins {
 
 val keystoreFile = rootProject.file("keystore.properties")
 val keystore = Properties().apply {
-    if (keystoreFile.exists()) load(keystoreFile.inputStream())
+    if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) }
 }
 
 android {
@@ -20,8 +20,9 @@ android {
         applicationId = "id.meter.dataku"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
 
