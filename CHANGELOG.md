@@ -1,3 +1,11 @@
+# DATAKU 1.0.3 — Background & Battery
+
+- Coalesce manual sampling and serialize quota evaluation.
+- Refresh persistent meter every 60 seconds; retain five-minute sampling.
+- Surface sampling failures and retry background work.
+- Clarify THROTTLE as warning, not bandwidth shaping.
+- Preserve existing thresholds when saving plans.
+
 # DATAKU 1.0.2 — VPN Stability Update
 
 - Preserve manual blocks and reconcile automatic blocks in Protect mode.
