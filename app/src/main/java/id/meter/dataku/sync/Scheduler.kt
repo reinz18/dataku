@@ -17,7 +17,7 @@ object Scheduler {
 
     fun runNow(ctx: Context) {
         WorkManager.getInstance(ctx).enqueueUniqueWork(
-            "sample_now", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<SampleWorker>().build()
+            "sample_now", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<SampleWorker>().build()
         )
     }
 }
