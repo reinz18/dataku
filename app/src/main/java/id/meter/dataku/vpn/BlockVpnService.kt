@@ -1,5 +1,11 @@
 package id.meter.dataku.vpn
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
@@ -43,7 +49,7 @@ import javax.inject.Inject
 class BlockVpnService : VpnService() {
 
     companion object {
-        fun start(ctx: Context) { ctx.startService(Intent(ctx, BlockVpnService::class.java)) }
+        fun start(ctx: Context) { ContextCompat.startForegroundService(ctx, Intent(ctx, BlockVpnService::class.java)) }
         fun stop(ctx: Context) { ctx.stopService(Intent(ctx, BlockVpnService::class.java)) }
     }
 
@@ -54,6 +60,7 @@ class BlockVpnService : VpnService() {
     private val screenOn = MutableStateFlow(true)
     private var screenReceiver: BroadcastReceiver? = null
     private var tun: ParcelFileDescriptor? = null
+    @Volatile private var revoked = false
     private var watching = false
     private lateinit var cm: ConnectivityManager
 
@@ -66,6 +73,9 @@ class BlockVpnService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("vpn_status", "DATAKU VPN", NotificationManager.IMPORTANCE_LOW))
+        startForeground(701, Notification.Builder(this, "vpn_status").setSmallIcon(android.R.drawable.ic_lock_lock).setContentTitle("DATAKU").setContentText("Proteksi VPN aktif").setOngoing(true).build())
         if (!watching) {
             watching = true
             cm = getSystemService(ConnectivityManager::class.java)
@@ -116,6 +126,7 @@ class BlockVpnService : VpnService() {
 
     @Synchronized
     private fun applyBlockList(pkgs: List<String>) {
+        if (revoked) return
         val targets = pkgs.filter { it != packageName && isInstalled(it) }
         if (targets.isEmpty()) { closeTun(); return }
 
@@ -132,8 +143,7 @@ class BlockVpnService : VpnService() {
         val fresh = try { builder.establish() } catch (e: Exception) { null }
         if (fresh == null) {
             // Izin VPN dicabut atau belum diberikan.
-            scope.launch { db.mode().setProtection(false) }
-            stopSelf()
+            disableProtection()
             return
         }
         val old = tun
@@ -164,9 +174,16 @@ class BlockVpnService : VpnService() {
 
     /** Dipanggil sistem saat pengguna mematikan VPN dari pengaturan Android. */
     override fun onRevoke() {
-        scope.launch { db.mode().setProtection(false) }
-        stopSelf()
-        super.onRevoke()
+        disableProtection()
+    }
+
+    private fun disableProtection() {
+        revoked = true
+        closeTun()
+        CoroutineScope(Dispatchers.IO).launch {
+            try { withContext(NonCancellable) { db.mode().setProtection(false); db.appPolicy().releaseAuto() } }
+            finally { stopSelf() }
+        }
     }
 
     override fun onDestroy() {
