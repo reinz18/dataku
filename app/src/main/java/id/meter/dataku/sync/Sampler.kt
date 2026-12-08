@@ -48,9 +48,10 @@ class Sampler @Inject constructor(
     }
 
     private suspend fun doSample(now: Long): Int {
+        lastChanged = false
         if (!Permissions.hasUsageAccess(ctx)) {
             SyncStatus.save(ctx, "Izin akses penggunaan belum aktif.")
-            return 0
+            throw IllegalStateException("Izin akses penggunaan belum aktif")
         }
         val nsm = ctx.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
 
@@ -70,7 +71,7 @@ class Sampler @Inject constructor(
         val wifi = read(nsm, ConnectivityManager.TYPE_WIFI, 1, start, now)
         if (mobile == null || wifi == null) {
             SyncStatus.save(ctx, "Gagal membaca statistik jaringan: ${lastError ?: "tidak diketahui"}")
-            return 0
+            throw IllegalStateException(lastError ?: "Statistik jaringan gagal")
         }
         val rows = mobile + wifi
 
