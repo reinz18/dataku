@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import javax.inject.Inject
 
 /** Pembaruan manual dari layar utama: jalan sebentar sebagai foreground service lalu berhenti. */
@@ -29,21 +30,27 @@ class SampleService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private var job: Job? = null
+    private var latestStartId = 0
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ServiceCompat.startForeground(
             this, Notifier.ID_SYNC, notifier.ongoing(getString(R.string.notif_sync)),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         )
-        scope.launch {
+        latestStartId = startId
+        if (job?.isActive == true) return START_NOT_STICKY
+        job = scope.launch {
             try {
                 sampler.sample()
                 engine.evaluate()
                 RingWidget().updateAll(applicationContext)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                SyncStatus.save(applicationContext, "Gagal memperbarui: ${e.message}")
             } finally {
-                stopSelf(startId)
+                stopSelf(latestStartId)
             }
         }
         return START_NOT_STICKY
