@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.FlowPreview
 import android.content.Context
 import androidx.lifecycle.ViewModel
+import androidx.room.withTransaction
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -184,6 +185,7 @@ class MainViewModel @Inject constructor(
         val resetAt = if (old != null && oldDay == day && old.resetAt > now) old.resetAt
         else QuotaCalendar.nextReset(day, now)
 
+        db.withTransaction {
         db.plan().upsert(
             QuotaPlan(
                 id = 1,
@@ -196,7 +198,7 @@ class MainViewModel @Inject constructor(
                 resetDay = day
             )
         )
-        db.plan().upsertThresholds(
+        if (db.plan().thresholds(1).isEmpty()) db.plan().upsertThresholds(
             listOf(
                 Threshold(1, 1, 50, "NOTIFY"),
                 Threshold(1, 2, 80, "NOTIFY"),
@@ -205,6 +207,7 @@ class MainViewModel @Inject constructor(
             )
         )
         if (db.mode().get() == null) db.mode().upsert(UsageMode())
+        }
         bump.value++
         Scheduler.runNow(ctx)
     }
