@@ -170,6 +170,8 @@ class MainViewModel @Inject constructor(
         val cur = db.mode().get() ?: UsageMode()
         db.mode().upsert(cur.copy(mode = mode, protectionEnabled = mode != "NORMAL"))
         modeState.value = mode
+        if (mode != "PROTECT") db.appPolicy().releaseAuto()
+        withContext(Dispatchers.IO) { engine.evaluate() }
     }
 
     /** [day] = tanggal mulai periode baru tiap bulan (mis. 1 berarti reset tiap tanggal 1). */
