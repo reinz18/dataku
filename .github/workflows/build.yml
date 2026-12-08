@@ -42,10 +42,12 @@ jobs:
     needs: migrate
     if: always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - name: Verify direct source
         run: test -f app/build.gradle.kts
       - uses: actions/setup-java@v5
@@ -71,8 +73,7 @@ jobs:
       - name: Build debug
         run: gradle assembleDebug --no-daemon
       - name: Build release (lebih ringan)
-        continue-on-error: true
-        run: gradle assembleRelease --no-daemon
+        run: gradle assembleRelease bundleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: dataku-debug-apk
@@ -81,4 +82,15 @@ jobs:
         with:
           name: dataku-release-apk
           path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: ignore
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dataku-release-aab
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dataku-unit-test-report
+          path: app/build/test-results/testDebugUnitTest/
