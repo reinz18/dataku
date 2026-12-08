@@ -33,7 +33,7 @@ interface AppPolicyDao {
     @Query("SELECT packageName FROM app_policy")
     suspend fun allPackages(): List<String>
 
-    @Query("UPDATE app_policy SET blockedOnMobile = 1, blockSource = :source WHERE packageName NOT IN (:bypass)")
+    @Query("UPDATE app_policy SET blockedOnMobile = 1, blockSource = :source WHERE packageName NOT IN (:bypass) AND (blockSource IS NULL OR blockSource != 'USER')")
     suspend fun blockAllExcept(bypass: List<String>, source: String)
 
     @Query("UPDATE app_policy SET blockedOnMobile = 1, blockSource = 'USER' WHERE packageName = :pkg")
