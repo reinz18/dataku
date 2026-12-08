@@ -3,12 +3,38 @@ on:
   workflow_dispatch:
   push:
 jobs:
+  migrate:
+    if: github.ref == 'refs/heads/fix/quota-accuracy'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/quota-accuracy
+      - name: Extract and commit original source once
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test -f app/build.gradle.kts; then exit 0; fi
+          unzip -q -n project.zip
+          test -f app/build.gradle.kts
+          git add -f app
+          git add -f .gitignore THIRD_PARTY_NOTICE_m3-kit.txt build.gradle.kts settings.gradle.kts gradle.properties
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: extract original DATAKU source and assets"
+          git push origin HEAD:refs/heads/fix/quota-accuracy
   build:
+    needs: migrate
+    if: always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip project
-        run: unzip -q project.zip
+        with:
+          ref: ${{ github.ref }}
+      - name: Verify direct source
+        run: test -f app/build.gradle.kts
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
