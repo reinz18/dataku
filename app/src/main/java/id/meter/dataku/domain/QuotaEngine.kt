@@ -10,6 +10,8 @@ import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Menghitung sisa kuota dan menjalankan aksi ambang. */
 @Singleton
@@ -44,7 +46,11 @@ class QuotaEngine @Inject constructor(
         )
     }
 
-    suspend fun evaluate(now: Long = System.currentTimeMillis()) {
+    private val evaluationLock = Mutex()
+
+    suspend fun evaluate(now: Long = System.currentTimeMillis()) = evaluationLock.withLock { evaluateLocked(now) }
+
+    private suspend fun evaluateLocked(now: Long) {
         val plan = db.plan().get() ?: run { db.appPolicy().releaseAuto(); return }
         var snap = snapshot(now) ?: return
 
@@ -91,6 +97,10 @@ class QuotaEngine @Inject constructor(
     private suspend fun apply(action: String, snap: QuotaSnapshot) {
         val title = ctx.getString(R.string.ambang_tercapai)
         val text = ctx.getString(R.string.sisa_tinggal, snap.remainingPct)
+        if (action == "THROTTLE") {
+            notifier.alert(ID_NOTIFY, title, "$text · Peringatan hemat data; kecepatan tidak dibatasi.", snap.usedPct)
+            return
+        }
         if (action != "BLOCK") {
             notifier.alert(ID_NOTIFY, title, text, snap.usedPct)
             return
