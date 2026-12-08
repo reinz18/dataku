@@ -63,8 +63,8 @@ class MeterService : Service() {
                 while (isActive) {
                     try {
                         if (!MeterPrefs.always(this@MeterService)) break
-                        // Tiap ~5 menit baca ulang pemakaian; tiap 30 detik cukup menyegarkan tampilan.
-                        if (tick % 10 == 0) {
+                        // Tiap ~5 menit baca ulang pemakaian; tiap 60 detik cukup menyegarkan tampilan.
+                        if (tick % 5 == 0) {
                             sampler.sample()
                             engine.evaluate()
                             RingWidget().updateAll(applicationContext)
@@ -72,10 +72,11 @@ class MeterService : Service() {
                         refresh()
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        SyncStatus.save(applicationContext, "Gagal memperbarui meter: ${e.message}")
                     }
                     tick++
-                    delay(30_000)
+                    delay(60_000)
                 }
                 stopSelf()
             }
