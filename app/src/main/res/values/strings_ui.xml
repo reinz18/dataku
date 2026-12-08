@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="perbarui">Perbarui</string>
+    <string name="pengaturan">Pengaturan kuota</string>
+    <string name="kuota_gb">Total kuota (GB)</string>
+    <string name="tanggal_reset">Tanggal reset tiap bulan (1-31)</string>
+    <string name="simpan">Simpan</string>
+    <string name="batal">Batal</string>
+    <string name="sisa_menurut_operator">Sisa kuota menurut operator (GB)</string>
+    <string name="sesuaikan">Sesuaikan sisa</string>
+    <string name="izin_judul">Butuh izin akses penggunaan</string>
+    <string name="izin_isi">Aktifkan \"Akses penggunaan\" untuk DataWatch agar pemakaian data per aplikasi bisa dibaca.</string>
+    <string name="beri_izin">Buka pengaturan izin</string>
+    <string name="belum_ada_paket">Atur dulu kuota paket datamu.</string>
+    <string name="buka_blokir">Buka</string>
+    <string name="catatan_blokir">Aplikasi yang diblokir kehilangan koneksi saat memakai data seluler. Butuh Perlindungan aktif.</string>
+    <string name="notif_sync">Memperbarui data…</string>
+    <string name="notif_hemat_isi">Pemakaian data dibatasi karena kuota menipis.</string>
+    <string name="perlindungan_judul">Perlindungan kuota</string>
+    <string name="perlindungan_isi">Memutus data seluler aplikasi yang diblokir lewat VPN lokal. Tidak ada data yang dikirim ke server mana pun.</string>
+</resources>

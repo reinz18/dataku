@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dataku</string>
+    <string name="sisa">%1$s sisa</string>
+    <string name="terpakai_dari">Terpakai %1$s dari %2$s</string>
+    <plurals name="hari_reset">
+        <item quantity="other">%1$d hari sebelum reset</item>
+    </plurals>
+    <string name="aman_sisa">Aman, sisa masih %1$d%%</string>
+    <string name="sisa_tinggal">Sisa tinggal %1$d%%</string>
+    <string name="hemat_aktif">Hemat data aktif otomatis</string>
+    <string name="ambang_tercapai">Ambang batas tercapai</string>
+    <string name="kuota_habis">Kuota habis</string>
+    <string name="periode_berakhir">Periode kuota sudah berakhir</string>
+    <string name="pemakai_teratas">Pemakai teratas</string>
+    <string name="blokir">Blokir</string>
+</resources>
