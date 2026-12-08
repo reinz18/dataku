@@ -1,3 +1,12 @@
+# DATAKU 1.0.2 — VPN Stability Update
+
+- Preserve manual blocks and reconcile automatic blocks in Protect mode.
+- Atomically claim threshold notifications.
+- Persist VPN revocation state before stopping service.
+- Avoid boot startup solely because installed apps exist.
+- Run VPN as foreground service.
+- Add VPN policy regression tests.
+
 # DATAKU 1.0.1 — Quota Accuracy Update
 
 - P01: Persist monthly reset day; calculate boundaries using calendar months, including short months and leap years. Existing plans infer the day from their stored next boundary; previously lost anchors cannot be recovered automatically. Re-save the intended day in Settings if needed.
