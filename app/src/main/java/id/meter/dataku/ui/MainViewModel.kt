@@ -198,7 +198,7 @@ class MainViewModel @Inject constructor(
                 resetDay = day
             )
         )
-        if (db.plan().thresholds(1).isEmpty()) db.plan().upsertThresholds(
+        if (id.meter.dataku.sync.BackgroundPolicy.shouldSeedThresholds(db.plan().thresholds(1).size)) db.plan().upsertThresholds(
             listOf(
                 Threshold(1, 1, 50, "NOTIFY"),
                 Threshold(1, 2, 80, "NOTIFY"),
