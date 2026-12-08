@@ -159,7 +159,7 @@ private fun resetLabel(plan: QuotaPlan): String =
         .format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale("id", "ID")))
 
 private fun resetDay(plan: QuotaPlan?): Int =
-    plan?.let { Instant.ofEpochMilli(it.resetAt).atZone(ZoneId.systemDefault()).toLocalDate().plusDays(1).dayOfMonth } ?: 1
+    plan?.let { id.meter.dataku.domain.QuotaCalendar.anchor(it.resetAt, it.resetDay) } ?: 1
 
 private fun trimNum(d: Double): String = if (d % 1.0 == 0.0) d.toInt().toString() else d.toString()
 

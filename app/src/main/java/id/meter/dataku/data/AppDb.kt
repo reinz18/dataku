@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UsageBucket::class, QuotaPlan::class, Threshold::class, ThresholdFired::class,
         AppPolicy::class, UsageMode::class, ManualAdjust::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDb : RoomDatabase() {
@@ -34,5 +34,12 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
             """.trimIndent()
         )
         db.execSQL("ALTER TABLE `app_policy` ADD COLUMN `blockSource` TEXT")
+    }
+}
+
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE quota_plan ADD COLUMN resetDay INTEGER")
+        db.execSQL("ALTER TABLE manual_adjust ADD COLUMN usedBaseline INTEGER")
     }
 }

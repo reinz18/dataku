@@ -61,8 +61,9 @@ class Sampler @Inject constructor(
             prefs.edit().putBoolean("details_v2", true).apply()
         }
 
-        val floor = (now - 30L * 24 * hour) / hour * hour
-        val start = maxOf(db.usage().lastMobileBucket(), floor)
+        val floor = (now - 35L * 24 * hour) / hour * hour
+        val start = if (!prefs.getBoolean("lookback_v3", false)) floor
+            else maxOf(db.usage().lastMobileBucket() - 48L * hour, floor)
 
         lastError = null
         val mobile = read(nsm, ConnectivityManager.TYPE_MOBILE, 0, start, now)
@@ -74,23 +75,20 @@ class Sampler @Inject constructor(
         val rows = mobile + wifi
 
         // Tulis hanya bila isinya berbeda dari yang sudah tersimpan, supaya layar tidak dihitung ulang percuma.
-        val newSum = rows.sumOf { it.rxBytes + it.txBytes }
-        val (oldSum, oldCount) = db.openHelper.readableDatabase.query(
-            "SELECT COALESCE(SUM(rxBytes + txBytes), 0), COUNT(*) FROM usage_bucket WHERE bucketStart >= ?",
-            arrayOf<Any>(start)
-        ).use { c -> if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L }
-        val changed = oldSum != newSum || oldCount != rows.size.toLong()
+        val oldRows = db.usage().rowsBetween(start, now)
+        val changed = !sameUsage(oldRows, rows)
         lastChanged = changed
         if (changed) {
             // Hapus dulu rentang yang dibaca ulang supaya tidak ganda (kunci utama tabel auto-increment).
             db.withTransaction {
                 db.openHelper.writableDatabase.execSQL(
-                    "DELETE FROM usage_bucket WHERE bucketStart >= ?", arrayOf<Any>(start)
+                    "DELETE FROM usage_bucket WHERE bucketStart >= ? AND bucketStart < ?", arrayOf<Any>(start, now)
                 )
                 db.usage().insertAll(rows)
             }
             ensurePolicies(rows.map { it.packageName }.distinct())
         }
+        prefs.edit().putBoolean("lookback_v3", true).apply()
         db.usage().pruneOlderThan(now - 60L * 24 * hour)
 
         val mobileBytes = mobile.sumOf { it.rxBytes + it.txBytes }
@@ -101,7 +99,7 @@ class Sampler @Inject constructor(
             " · data terbaru " + SimpleDateFormat("d MMM HH:mm", Locale("id", "ID")).format(Date(newest))
         else " · tidak ada data seluler"
         val periodInfo = db.plan().getAny()?.let {
-            val ps = engine.periodStart(it.resetAt)
+            val ps = engine.periodStart(it)
             val used = db.usage().mobileUsedBetween(ps, now)
             val d = SimpleDateFormat("d MMM", Locale("id", "ID")).format(Date(ps))
             " · periode ini ${Fmt.bytes(used)} (sejak $d)"
@@ -128,7 +126,7 @@ class Sampler @Inject constructor(
         try {
             while (stats.hasNextBucket()) {
                 stats.getNextBucket(bucket)
-                if (bucket.startTimeStamp < start) continue
+                if (bucket.startTimeStamp < start || bucket.startTimeStamp >= end) continue
                 val a = acc.getOrPut(bucket.uid to bucket.startTimeStamp) { LongArray(2) }
                 a[0] += bucket.rxBytes
                 a[1] += bucket.txBytes

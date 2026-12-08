@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import id.meter.dataku.data.AppDb
 import id.meter.dataku.data.MIGRATION_1_2
+import id.meter.dataku.data.MIGRATION_2_3
 import javax.inject.Singleton
 
 @Module
@@ -18,7 +19,7 @@ object AppModule {
     @Provides @Singleton
     fun db(@ApplicationContext c: Context): AppDb =
         Room.databaseBuilder(c, AppDb::class.java, "dataku.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
     @Provides fun usage(db: AppDb) = db.usage()

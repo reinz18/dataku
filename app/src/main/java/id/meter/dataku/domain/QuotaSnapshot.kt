@@ -38,16 +38,6 @@ fun riskOf(usedPct: Int, thresholds: List<Threshold>): RiskState {
 fun endOfDay(d: LocalDate): Long =
     d.atTime(23, 59, 59, 999_000_000).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-fun nextResetAt(from: Long, now: Long): Long {
-    var date = Instant.ofEpochMilli(from).atZone(ZoneId.systemDefault()).toLocalDate()
-    var candidate = date.withDayOfMonth(minOf(date.dayOfMonth, date.lengthOfMonth()))
-    while (endOfDay(candidate) <= now) {
-        date = candidate.plusMonths(1)
-        candidate = date.withDayOfMonth(minOf(date.dayOfMonth, date.lengthOfMonth()))
-    }
-    return endOfDay(candidate)
-}
-
 private fun daysLeft(resetAt: Long, now: Long): Int =
     ceil((resetAt - now).toDouble() / 86_400_000.0).toInt().coerceAtLeast(0)
 

@@ -27,17 +27,18 @@ class QuotaEngine @Inject constructor(
     }
 
     /** Awal periode = sehari setelah reset bulan sebelumnya. */
-    fun periodStart(resetAt: Long): Long {
-        val d = Instant.ofEpochMilli(resetAt).atZone(ZoneId.systemDefault()).toLocalDate().minusMonths(1)
-        return endOfDay(d) + 1
-    }
+    fun periodStart(plan: id.meter.dataku.data.QuotaPlan): Long =
+        QuotaCalendar.periodStart(plan.resetAt, QuotaCalendar.anchor(plan.resetAt, plan.resetDay))
 
     suspend fun snapshot(now: Long = System.currentTimeMillis()): QuotaSnapshot? {
         val plan = db.plan().get() ?: return null
-        val start = periodStart(plan.resetAt)
+        val start = periodStart(plan)
         val used = db.usage().mobileUsedBetween(start, now)
-        val adjust = db.plan().lastAdjust()?.takeIf { it.at >= start }
-        val sinceAdjust = if (adjust != null) db.usage().mobileUsedBetween(adjust.at, now) else 0L
+        val adjust = db.plan().lastAdjust()?.takeIf { it.at in start..now }
+        val sinceAdjust = if (adjust != null) {
+            adjust.usedBaseline?.let { QuotaCalendar.usedAfterAdjustment(used, it) }
+                ?: db.usage().mobileUsedBetween(adjust.at, now)
+        } else 0L
         return SnapshotBuilder.build(
             plan, used, sinceAdjust, adjust, db.plan().thresholds(plan.id), now
         )
@@ -51,8 +52,9 @@ class QuotaEngine @Inject constructor(
             notifier.alert(
                 ID_EXPIRED, ctx.getString(R.string.app_name), ctx.getString(R.string.periode_berakhir)
             )
-            val newReset = nextResetAt(plan.resetAt, now)
-            db.plan().upsert(plan.copy(resetAt = newReset))
+            val day = QuotaCalendar.anchor(plan.resetAt, plan.resetDay)
+            val newReset = QuotaCalendar.nextReset(day, now + 1)
+            db.plan().upsert(plan.copy(resetAt = newReset, resetDay = day))
             db.plan().pruneFiredBefore(plan.resetAt)
             db.appPolicy().releaseAuto()
             snap = snapshot(now) ?: return

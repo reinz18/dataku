@@ -25,7 +25,8 @@ data class QuotaPlan(
     val operatorName: String? = null,
     val isSharedPlan: Boolean = false,
     val sharedNote: String? = null,
-    val active: Boolean = true
+    val active: Boolean = true,
+    val resetDay: Int? = null
 )
 
 @Entity(tableName = "threshold", primaryKeys = ["planId", "level"])
@@ -66,5 +67,6 @@ data class ManualAdjust(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val at: Long,
     val remainingBytes: Long,
-    val sourceNote: String? = null
+    val sourceNote: String? = null,
+    val usedBaseline: Long? = null
 )

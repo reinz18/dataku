@@ -38,13 +38,13 @@ interface UsageDao {
     """)
     fun observeTopConsumers(from: Long, to: Long, limit: Int = 20): Flow<List<AppTotal>>
 
-    @Query("SELECT SUM(rxBytes + txBytes) FROM usage_bucket WHERE networkType = 0 AND bucketStart >= :since")
+    @Query("SELECT COALESCE(SUM(rxBytes + txBytes), 0) FROM usage_bucket WHERE networkType = 0 AND bucketStart >= :since")
     suspend fun mobileUsedSince(since: Long): Long
 
-    @Query("SELECT SUM(rxBytes + txBytes) FROM usage_bucket WHERE networkType = 0 AND bucketStart BETWEEN :from AND :to")
+    @Query("SELECT COALESCE(SUM(rxBytes + txBytes), 0) FROM usage_bucket WHERE networkType = 0 AND bucketStart BETWEEN :from AND :to")
     suspend fun mobileUsedBetween(from: Long, to: Long): Long
 
-    @Query("SELECT SUM(rxBytes + txBytes) FROM usage_bucket WHERE networkType = 1 AND bucketStart BETWEEN :from AND :to")
+    @Query("SELECT COALESCE(SUM(rxBytes + txBytes), 0) FROM usage_bucket WHERE networkType = 1 AND bucketStart BETWEEN :from AND :to")
     suspend fun wifiUsedBetween(from: Long, to: Long): Long
 
     @Query("""
@@ -53,6 +53,12 @@ interface UsageDao {
         GROUP BY at ORDER BY at
     """)
     fun bucketedBetween(from: Long, to: Long, step: Long): Flow<List<Point>>
+
+    @Query("SELECT bucketStart AS at, SUM(rxBytes + txBytes) AS total FROM usage_bucket WHERE networkType = 0 AND bucketStart >= :from AND bucketStart < :until GROUP BY bucketStart")
+    fun observeMobilePoints(from: Long, until: Long): Flow<List<Point>>
+
+    @Query("SELECT * FROM usage_bucket WHERE bucketStart >= :from AND bucketStart < :until")
+    suspend fun rowsBetween(from: Long, until: Long): List<UsageBucket>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(rows: List<UsageBucket>)

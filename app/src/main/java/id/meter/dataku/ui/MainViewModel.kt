@@ -15,7 +15,9 @@ import id.meter.dataku.data.Threshold
 import id.meter.dataku.data.UsageMode
 import id.meter.dataku.domain.QuotaEngine
 import id.meter.dataku.domain.QuotaSnapshot
-import id.meter.dataku.domain.endOfDay
+import id.meter.dataku.domain.QuotaCalendar
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import id.meter.dataku.sync.Sampler
 import id.meter.dataku.sync.Scheduler
 import id.meter.dataku.sync.SyncStatus
@@ -93,7 +95,7 @@ class MainViewModel @Inject constructor(
                     flowOf(HomeState(loaded = true, hasAccess = hasAccess, mode = mode))
                 } else {
                     db.usage()
-                        .observeTopConsumers(engine.periodStart(plan.resetAt), Long.MAX_VALUE, 20)
+                        .observeTopConsumers(engine.periodStart(plan), Long.MAX_VALUE, 20)
                         .debounce(400)
                         .map { top -> build(plan, hasAccess, mode, top) }
                 }
@@ -103,25 +105,28 @@ class MainViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val daily: StateFlow<List<HistBar>> =
-        flow { emit(System.currentTimeMillis()) }
-            .flatMapLatest { now ->
-                db.usage().bucketedBetween((now / DAY - 6) * DAY, now + DAY, DAY).map { pts ->
-                    val fmt = DateTimeFormatter.ofPattern("d/M")
-                    (6 downTo 0).map { i ->
-                        val dayStart = (now / DAY - i) * DAY
-                        HistBar(
-                            Instant.ofEpochMilli(dayStart).atZone(zone).format(fmt),
-                            pts.firstOrNull { it.at == dayStart }?.total ?: 0L
-                        )
-                    }
+        flow {
+            while (true) {
+                emit(LocalDate.now())
+                delay(30_000)
+            }
+        }.distinctUntilChanged().flatMapLatest { today ->
+            val first = today.minusDays(6)
+            db.usage().observeMobilePoints(QuotaCalendar.start(first), QuotaCalendar.start(today.plusDays(1))).map { pts ->
+                val totals = pts.groupBy { QuotaCalendar.date(it.at) }
+                val fmt = DateTimeFormatter.ofPattern("d/M")
+                (0L..6L).map { i ->
+                    val day = first.plusDays(i)
+                    HistBar(day.format(fmt), totals[day]?.sumOf { it.total } ?: 0L)
                 }
             }
+        }
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private suspend fun build(plan: QuotaPlan, hasAccess: Boolean, mode: String, top: List<AppTotal>): HomeState {
         val now = System.currentTimeMillis()
-        val start = engine.periodStart(plan.resetAt)
+        val start = engine.periodStart(plan)
         val snap = if (plan.active) engine.snapshot(now) else null
         val (rx, tx) = rxTx(start)
         val fmt = DateTimeFormatter.ofPattern("d MMM", ID)
@@ -172,10 +177,10 @@ class MainViewModel @Inject constructor(
         val now = System.currentTimeMillis()
         val old = db.plan().getAny()
         val oldDay = old?.let {
-            Instant.ofEpochMilli(it.resetAt).atZone(zone).toLocalDate().plusDays(1).dayOfMonth
+            QuotaCalendar.anchor(it.resetAt, it.resetDay)
         }
         val resetAt = if (old != null && oldDay == day && old.resetAt > now) old.resetAt
-        else computeResetAt(day, LocalDate.now())
+        else QuotaCalendar.nextReset(day, now)
 
         db.plan().upsert(
             QuotaPlan(
@@ -185,7 +190,8 @@ class MainViewModel @Inject constructor(
                 operatorName = old?.operatorName,
                 isSharedPlan = old?.isSharedPlan ?: false,
                 sharedNote = old?.sharedNote,
-                active = active
+                active = active,
+                resetDay = day
             )
         )
         db.plan().upsertThresholds(
@@ -201,19 +207,14 @@ class MainViewModel @Inject constructor(
         Scheduler.runNow(ctx)
     }
 
-    private fun computeResetAt(day: Int, today: LocalDate): Long {
-        var candidate = today.withDayOfMonth(minOf(day, today.lengthOfMonth()))
-        if (!candidate.isAfter(today)) {
-            val next = today.plusMonths(1)
-            candidate = next.withDayOfMonth(minOf(day, next.lengthOfMonth()))
-        }
-        return endOfDay(candidate.minusDays(1))
-    }
-
     fun adjustRemaining(remainingGb: Double) = viewModelScope.launch {
-        db.plan().insertAdjust(
-            ManualAdjust(at = System.currentTimeMillis(), remainingBytes = Fmt.gbToBytes(remainingGb))
-        )
+        withContext(Dispatchers.IO) {
+            sampler.sample()
+            val now = System.currentTimeMillis()
+            val plan = db.plan().getAny()
+            val baseline = plan?.let { db.usage().mobileUsedBetween(engine.periodStart(it), now) }
+            db.plan().insertAdjust(ManualAdjust(at = now, remainingBytes = Fmt.gbToBytes(remainingGb), usedBaseline = baseline))
+        }
         bump.value++
     }
 
