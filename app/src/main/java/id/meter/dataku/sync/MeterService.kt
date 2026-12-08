@@ -64,7 +64,7 @@ class MeterService : Service() {
                     try {
                         if (!MeterPrefs.always(this@MeterService)) break
                         // Tiap ~5 menit baca ulang pemakaian; tiap 60 detik cukup menyegarkan tampilan.
-                        if (tick % 5 == 0) {
+                        if (BackgroundPolicy.shouldSample(tick)) {
                             sampler.sample()
                             engine.evaluate()
                             RingWidget().updateAll(applicationContext)
@@ -76,7 +76,7 @@ class MeterService : Service() {
                         SyncStatus.save(applicationContext, "Gagal memperbarui meter: ${e.message}")
                     }
                     tick++
-                    delay(60_000)
+                    delay(BackgroundPolicy.REFRESH_MS)
                 }
                 stopSelf()
             }
