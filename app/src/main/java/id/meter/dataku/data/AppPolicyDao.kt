@@ -30,6 +30,9 @@ interface AppPolicyDao {
     @Query("SELECT packageName FROM app_policy WHERE blockedOnMobile = 1 AND blockSource = 'USER' ORDER BY packageName")
     fun observeManual(): Flow<List<String>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM app_policy WHERE blockedOnMobile = 1)")
+    suspend fun hasBlocked(): Boolean
+
     @Query("SELECT packageName FROM app_policy")
     suspend fun allPackages(): List<String>
 
