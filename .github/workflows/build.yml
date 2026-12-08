@@ -25,6 +25,19 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore: extract original DATAKU source and assets"
           git push origin HEAD:refs/heads/fix/quota-accuracy
+      - name: Apply DATAKU v1.0.1 patch when uploaded
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch=DATAKU-v1.0.1.patch
+          if ! test -f "$patch"; then exit 0; fi
+          if git apply --reverse --check "$patch" 2>/dev/null; then exit 0; fi
+          git apply --check "$patch"
+          git apply --index "$patch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "fix: DATAKU v1.0.1 quota accuracy"
+          git push origin HEAD:refs/heads/fix/quota-accuracy
   build:
     needs: migrate
     if: always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
