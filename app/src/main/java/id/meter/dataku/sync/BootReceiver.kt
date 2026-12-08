@@ -33,8 +33,7 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 if (id.meter.dataku.domain.MeterPrefs.always(context)) MeterService.start(context)
-                val on = db.mode().get()?.protectionEnabled == true ||
-                    db.appPolicy().hasBlocked()
+                val on = id.meter.dataku.vpn.VpnPolicy.shouldStartAtBoot(db.mode().get()?.protectionEnabled == true, db.appPolicy().hasBlocked())
                 if (on && VpnService.prepare(context) == null) BlockVpnService.start(context)
             } catch (_: Exception) {
             } finally {
