@@ -1,3 +1,11 @@
+# DATAKU 1.0.4 — Release Readiness
+
+- Prevent empty VPN allowlists from capturing all applications.
+- Pin CI checkout to the triggering commit; require successful release APK and AAB builds.
+- Publish unit test reports.
+- Document local data processing and signing limitations.
+- Retain database schema v3 and existing UI.
+
 # DATAKU 1.0.3 — Background & Battery
 
 - Coalesce manual sampling and serialize quota evaluation.
