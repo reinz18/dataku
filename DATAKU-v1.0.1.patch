@@ -1,0 +1,489 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+new file mode 100644
+index 0000000..4edb8c1
+--- /dev/null
++++ b/CHANGELOG.md
+@@ -0,0 +1,15 @@
++# DATAKU 1.0.1 — Quota Accuracy Update
++
++- P01: Persist monthly reset day; calculate boundaries using calendar months, including short months and leap years. Existing plans infer the day from their stored next boundary; previously lost anchors cannot be recovered automatically. Re-save the intended day in Settings if needed.
++- P02: Daily chart groups bucket starts by device-local calendar date and refreshes its date window every 30 seconds while subscribed.
++- P03: New manual adjustments sample first and store the period usage baseline, so later increases in the same bucket count toward consumption. Legacy adjustments retain their original calculation. Android statistics may arrive late or be revised, so this is not a real-time carrier reconciliation.
++- P04: Compare complete normalized usage rows (including RX/TX, UID and network), ignoring generated IDs and sampling timestamps. Re-read a 48-hour overlap to capture recent revisions.
++- P05: Initial lookback increased from 30 to 35 days; retention remains 60 days. OS availability and bucket granularity still limit accuracy.
++- Room schema 3: additive nullable columns resetDay and usedBaseline; migrations 1→2→3 registered, no destructive migration added.
++- Version name 1.0.1, version code 2. Existing UI layouts, assets, VPN and service implementations retained; settings reset-day display now reads the saved anchor.
++
++## Verification
++Five pure Kotlin test methods passed using kotlinc and a local runner with lightweight Room/JUnit stubs. Full Android compilation, Room migration validation, Gradle JUnit execution and device tests were not performed (SDK/Gradle unavailable). Tests included in app/src/test.
++
++## Build
++Open in Android Studio with JDK 17, SDK 35 and Gradle compatible with AGP 8.6.1 (Gradle 8.7). Original archive lacks Gradle Wrapper. Run `gradle :app:testDebugUnitTest :app:assembleDebug` or use Android Studio. Back up existing app data before testing migration. VPN/background and release signing audit items remain for later releases.
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 9cc9e76..e09e984 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -20,8 +20,8 @@ android {
+         applicationId = "id.meter.dataku"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 1
+-        versionName = "1.0.0"
++        versionCode = 2
++        versionName = "1.0.1"
+         vectorDrawables { useSupportLibrary = true }
+     }
+ 
+diff --git a/app/src/main/java/id/meter/dataku/data/AppDb.kt b/app/src/main/java/id/meter/dataku/data/AppDb.kt
+index a456b98..008e207 100644
+--- a/app/src/main/java/id/meter/dataku/data/AppDb.kt
++++ b/app/src/main/java/id/meter/dataku/data/AppDb.kt
+@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
+         UsageBucket::class, QuotaPlan::class, Threshold::class, ThresholdFired::class,
+         AppPolicy::class, UsageMode::class, ManualAdjust::class
+     ],
+-    version = 2,
++    version = 3,
+     exportSchema = true
+ )
+ abstract class AppDb : RoomDatabase() {
+@@ -36,3 +36,10 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
+         db.execSQL("ALTER TABLE `app_policy` ADD COLUMN `blockSource` TEXT")
+     }
+ }
++
++val MIGRATION_2_3 = object : Migration(2, 3) {
++    override fun migrate(db: SupportSQLiteDatabase) {
++        db.execSQL("ALTER TABLE quota_plan ADD COLUMN resetDay INTEGER")
++        db.execSQL("ALTER TABLE manual_adjust ADD COLUMN usedBaseline INTEGER")
++    }
++}
+diff --git a/app/src/main/java/id/meter/dataku/data/Entities.kt b/app/src/main/java/id/meter/dataku/data/Entities.kt
+index 8f00f45..092908c 100644
+--- a/app/src/main/java/id/meter/dataku/data/Entities.kt
++++ b/app/src/main/java/id/meter/dataku/data/Entities.kt
+@@ -25,7 +25,8 @@ data class QuotaPlan(
+     val operatorName: String? = null,
+     val isSharedPlan: Boolean = false,
+     val sharedNote: String? = null,
+-    val active: Boolean = true
++    val active: Boolean = true,
++    val resetDay: Int? = null
+ )
+ 
+ @Entity(tableName = "threshold", primaryKeys = ["planId", "level"])
+@@ -66,5 +67,6 @@ data class ManualAdjust(
+     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+     val at: Long,
+     val remainingBytes: Long,
+-    val sourceNote: String? = null
++    val sourceNote: String? = null,
++    val usedBaseline: Long? = null
+ )
+diff --git a/app/src/main/java/id/meter/dataku/data/UsageDao.kt b/app/src/main/java/id/meter/dataku/data/UsageDao.kt
+index e7906b0..f649653 100644
+--- a/app/src/main/java/id/meter/dataku/data/UsageDao.kt
++++ b/app/src/main/java/id/meter/dataku/data/UsageDao.kt
+@@ -38,13 +38,13 @@ interface UsageDao {
+     """)
+     fun observeTopConsumers(from: Long, to: Long, limit: Int = 20): Flow<List<AppTotal>>
+ 
+-    @Query("SELECT SUM(rxBytes + txBytes) FROM usage_bucket WHERE networkType = 0 AND bucketStart >= :since")
++    @Query("SELECT COALESCE(SUM(rxBytes + txBytes), 0) FROM usage_bucket WHERE networkType = 0 AND bucketStart >= :since")
+     suspend fun mobileUsedSince(since: Long): Long
+ 
+-    @Query("SELECT SUM(rxBytes + txBytes) FROM usage_bucket WHERE networkType = 0 AND bucketStart BETWEEN :from AND :to")
++    @Query("SELECT COALESCE(SUM(rxBytes + txBytes), 0) FROM usage_bucket WHERE networkType = 0 AND bucketStart BETWEEN :from AND :to")
+     suspend fun mobileUsedBetween(from: Long, to: Long): Long
+ 
+-    @Query("SELECT SUM(rxBytes + txBytes) FROM usage_bucket WHERE networkType = 1 AND bucketStart BETWEEN :from AND :to")
++    @Query("SELECT COALESCE(SUM(rxBytes + txBytes), 0) FROM usage_bucket WHERE networkType = 1 AND bucketStart BETWEEN :from AND :to")
+     suspend fun wifiUsedBetween(from: Long, to: Long): Long
+ 
+     @Query("""
+@@ -54,6 +54,12 @@ interface UsageDao {
+     """)
+     fun bucketedBetween(from: Long, to: Long, step: Long): Flow<List<Point>>
+ 
++    @Query("SELECT bucketStart AS at, SUM(rxBytes + txBytes) AS total FROM usage_bucket WHERE networkType = 0 AND bucketStart >= :from AND bucketStart < :until GROUP BY bucketStart")
++    fun observeMobilePoints(from: Long, until: Long): Flow<List<Point>>
++
++    @Query("SELECT * FROM usage_bucket WHERE bucketStart >= :from AND bucketStart < :until")
++    suspend fun rowsBetween(from: Long, until: Long): List<UsageBucket>
++
+     @Insert(onConflict = OnConflictStrategy.REPLACE)
+     suspend fun insertAll(rows: List<UsageBucket>)
+ 
+diff --git a/app/src/main/java/id/meter/dataku/di/AppModule.kt b/app/src/main/java/id/meter/dataku/di/AppModule.kt
+index ae31bdb..69c26f4 100644
+--- a/app/src/main/java/id/meter/dataku/di/AppModule.kt
++++ b/app/src/main/java/id/meter/dataku/di/AppModule.kt
+@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
+ import dagger.hilt.components.SingletonComponent
+ import id.meter.dataku.data.AppDb
+ import id.meter.dataku.data.MIGRATION_1_2
++import id.meter.dataku.data.MIGRATION_2_3
+ import javax.inject.Singleton
+ 
+ @Module
+@@ -18,7 +19,7 @@ object AppModule {
+     @Provides @Singleton
+     fun db(@ApplicationContext c: Context): AppDb =
+         Room.databaseBuilder(c, AppDb::class.java, "dataku.db")
+-            .addMigrations(MIGRATION_1_2)
++            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+             .build()
+ 
+     @Provides fun usage(db: AppDb) = db.usage()
+diff --git a/app/src/main/java/id/meter/dataku/domain/QuotaCalendar.kt b/app/src/main/java/id/meter/dataku/domain/QuotaCalendar.kt
+new file mode 100644
+index 0000000..a54d28a
+--- /dev/null
++++ b/app/src/main/java/id/meter/dataku/domain/QuotaCalendar.kt
+@@ -0,0 +1,28 @@
++package id.meter.dataku.domain
++
++import java.time.Instant
++import java.time.LocalDate
++import java.time.YearMonth
++import java.time.ZoneId
++
++object QuotaCalendar {
++    fun date(at: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate =
++        Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
++    fun start(day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long =
++        day.atStartOfDay(zone).toInstant().toEpochMilli()
++    fun boundary(month: YearMonth, day: Int): LocalDate =
++        month.atDay(day.coerceIn(1, month.lengthOfMonth()))
++    fun nextReset(day: Int, now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
++        val today = date(now, zone)
++        val month = YearMonth.from(today)
++        val candidate = boundary(month, day)
++        val next = if (candidate.isAfter(today)) candidate else boundary(month.plusMonths(1), day)
++        return start(next, zone) - 1
++    }
++    fun periodStart(resetAt: Long, day: Int, zone: ZoneId = ZoneId.systemDefault()): Long {
++        val next = date(resetAt + 1, zone)
++        return start(boundary(YearMonth.from(next).minusMonths(1), day), zone)
++    }
++    fun anchor(resetAt: Long, saved: Int?): Int = saved ?: date(resetAt + 1).dayOfMonth
++    fun usedAfterAdjustment(total: Long, baseline: Long): Long = (total - baseline).coerceAtLeast(0)
++}
+diff --git a/app/src/main/java/id/meter/dataku/domain/QuotaEngine.kt b/app/src/main/java/id/meter/dataku/domain/QuotaEngine.kt
+index 5f5f849..f127692 100644
+--- a/app/src/main/java/id/meter/dataku/domain/QuotaEngine.kt
++++ b/app/src/main/java/id/meter/dataku/domain/QuotaEngine.kt
+@@ -27,17 +27,18 @@ class QuotaEngine @Inject constructor(
+     }
+ 
+     /** Awal periode = sehari setelah reset bulan sebelumnya. */
+-    fun periodStart(resetAt: Long): Long {
+-        val d = Instant.ofEpochMilli(resetAt).atZone(ZoneId.systemDefault()).toLocalDate().minusMonths(1)
+-        return endOfDay(d) + 1
+-    }
++    fun periodStart(plan: id.meter.dataku.data.QuotaPlan): Long =
++        QuotaCalendar.periodStart(plan.resetAt, QuotaCalendar.anchor(plan.resetAt, plan.resetDay))
+ 
+     suspend fun snapshot(now: Long = System.currentTimeMillis()): QuotaSnapshot? {
+         val plan = db.plan().get() ?: return null
+-        val start = periodStart(plan.resetAt)
++        val start = periodStart(plan)
+         val used = db.usage().mobileUsedBetween(start, now)
+-        val adjust = db.plan().lastAdjust()?.takeIf { it.at >= start }
+-        val sinceAdjust = if (adjust != null) db.usage().mobileUsedBetween(adjust.at, now) else 0L
++        val adjust = db.plan().lastAdjust()?.takeIf { it.at in start..now }
++        val sinceAdjust = if (adjust != null) {
++            adjust.usedBaseline?.let { QuotaCalendar.usedAfterAdjustment(used, it) }
++                ?: db.usage().mobileUsedBetween(adjust.at, now)
++        } else 0L
+         return SnapshotBuilder.build(
+             plan, used, sinceAdjust, adjust, db.plan().thresholds(plan.id), now
+         )
+@@ -51,8 +52,9 @@ class QuotaEngine @Inject constructor(
+             notifier.alert(
+                 ID_EXPIRED, ctx.getString(R.string.app_name), ctx.getString(R.string.periode_berakhir)
+             )
+-            val newReset = nextResetAt(plan.resetAt, now)
+-            db.plan().upsert(plan.copy(resetAt = newReset))
++            val day = QuotaCalendar.anchor(plan.resetAt, plan.resetDay)
++            val newReset = QuotaCalendar.nextReset(day, now + 1)
++            db.plan().upsert(plan.copy(resetAt = newReset, resetDay = day))
+             db.plan().pruneFiredBefore(plan.resetAt)
+             db.appPolicy().releaseAuto()
+             snap = snapshot(now) ?: return
+diff --git a/app/src/main/java/id/meter/dataku/domain/QuotaSnapshot.kt b/app/src/main/java/id/meter/dataku/domain/QuotaSnapshot.kt
+index 840af09..742f7ff 100644
+--- a/app/src/main/java/id/meter/dataku/domain/QuotaSnapshot.kt
++++ b/app/src/main/java/id/meter/dataku/domain/QuotaSnapshot.kt
+@@ -38,16 +38,6 @@ fun riskOf(usedPct: Int, thresholds: List<Threshold>): RiskState {
+ fun endOfDay(d: LocalDate): Long =
+     d.atTime(23, 59, 59, 999_000_000).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+ 
+-fun nextResetAt(from: Long, now: Long): Long {
+-    var date = Instant.ofEpochMilli(from).atZone(ZoneId.systemDefault()).toLocalDate()
+-    var candidate = date.withDayOfMonth(minOf(date.dayOfMonth, date.lengthOfMonth()))
+-    while (endOfDay(candidate) <= now) {
+-        date = candidate.plusMonths(1)
+-        candidate = date.withDayOfMonth(minOf(date.dayOfMonth, date.lengthOfMonth()))
+-    }
+-    return endOfDay(candidate)
+-}
+-
+ private fun daysLeft(resetAt: Long, now: Long): Int =
+     ceil((resetAt - now).toDouble() / 86_400_000.0).toInt().coerceAtLeast(0)
+ 
+diff --git a/app/src/main/java/id/meter/dataku/sync/Sampler.kt b/app/src/main/java/id/meter/dataku/sync/Sampler.kt
+index 234523a..8f6e0f1 100644
+--- a/app/src/main/java/id/meter/dataku/sync/Sampler.kt
++++ b/app/src/main/java/id/meter/dataku/sync/Sampler.kt
+@@ -61,8 +61,9 @@ class Sampler @Inject constructor(
+             prefs.edit().putBoolean("details_v2", true).apply()
+         }
+ 
+-        val floor = (now - 30L * 24 * hour) / hour * hour
+-        val start = maxOf(db.usage().lastMobileBucket(), floor)
++        val floor = (now - 35L * 24 * hour) / hour * hour
++        val start = if (!prefs.getBoolean("lookback_v3", false)) floor
++            else maxOf(db.usage().lastMobileBucket() - 48L * hour, floor)
+ 
+         lastError = null
+         val mobile = read(nsm, ConnectivityManager.TYPE_MOBILE, 0, start, now)
+@@ -74,23 +75,20 @@ class Sampler @Inject constructor(
+         val rows = mobile + wifi
+ 
+         // Tulis hanya bila isinya berbeda dari yang sudah tersimpan, supaya layar tidak dihitung ulang percuma.
+-        val newSum = rows.sumOf { it.rxBytes + it.txBytes }
+-        val (oldSum, oldCount) = db.openHelper.readableDatabase.query(
+-            "SELECT COALESCE(SUM(rxBytes + txBytes), 0), COUNT(*) FROM usage_bucket WHERE bucketStart >= ?",
+-            arrayOf<Any>(start)
+-        ).use { c -> if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L }
+-        val changed = oldSum != newSum || oldCount != rows.size.toLong()
++        val oldRows = db.usage().rowsBetween(start, now)
++        val changed = !sameUsage(oldRows, rows)
+         lastChanged = changed
+         if (changed) {
+             // Hapus dulu rentang yang dibaca ulang supaya tidak ganda (kunci utama tabel auto-increment).
+             db.withTransaction {
+                 db.openHelper.writableDatabase.execSQL(
+-                    "DELETE FROM usage_bucket WHERE bucketStart >= ?", arrayOf<Any>(start)
++                    "DELETE FROM usage_bucket WHERE bucketStart >= ? AND bucketStart < ?", arrayOf<Any>(start, now)
+                 )
+                 db.usage().insertAll(rows)
+             }
+             ensurePolicies(rows.map { it.packageName }.distinct())
+         }
++        prefs.edit().putBoolean("lookback_v3", true).apply()
+         db.usage().pruneOlderThan(now - 60L * 24 * hour)
+ 
+         val mobileBytes = mobile.sumOf { it.rxBytes + it.txBytes }
+@@ -101,7 +99,7 @@ class Sampler @Inject constructor(
+             " · data terbaru " + SimpleDateFormat("d MMM HH:mm", Locale("id", "ID")).format(Date(newest))
+         else " · tidak ada data seluler"
+         val periodInfo = db.plan().getAny()?.let {
+-            val ps = engine.periodStart(it.resetAt)
++            val ps = engine.periodStart(it)
+             val used = db.usage().mobileUsedBetween(ps, now)
+             val d = SimpleDateFormat("d MMM", Locale("id", "ID")).format(Date(ps))
+             " · periode ini ${Fmt.bytes(used)} (sejak $d)"
+@@ -128,7 +126,7 @@ class Sampler @Inject constructor(
+         try {
+             while (stats.hasNextBucket()) {
+                 stats.getNextBucket(bucket)
+-                if (bucket.startTimeStamp < start) continue
++                if (bucket.startTimeStamp < start || bucket.startTimeStamp >= end) continue
+                 val a = acc.getOrPut(bucket.uid to bucket.startTimeStamp) { LongArray(2) }
+                 a[0] += bucket.rxBytes
+                 a[1] += bucket.txBytes
+diff --git a/app/src/main/java/id/meter/dataku/sync/UsageComparison.kt b/app/src/main/java/id/meter/dataku/sync/UsageComparison.kt
+new file mode 100644
+index 0000000..cf91bbe
+--- /dev/null
++++ b/app/src/main/java/id/meter/dataku/sync/UsageComparison.kt
+@@ -0,0 +1,9 @@
++package id.meter.dataku.sync
++
++import id.meter.dataku.data.UsageBucket
++
++/** Ignore generated IDs and sampling timestamps, but compare every usage field. */
++internal fun sameUsage(a: List<UsageBucket>, b: List<UsageBucket>): Boolean {
++    fun normalize(rows: List<UsageBucket>) = rows.groupingBy { it.copy(id = 0, sampledAt = 0) }.eachCount()
++    return normalize(a) == normalize(b)
++}
+diff --git a/app/src/main/java/id/meter/dataku/ui/MainViewModel.kt b/app/src/main/java/id/meter/dataku/ui/MainViewModel.kt
+index 96af4b0..62f84cd 100644
+--- a/app/src/main/java/id/meter/dataku/ui/MainViewModel.kt
++++ b/app/src/main/java/id/meter/dataku/ui/MainViewModel.kt
+@@ -15,7 +15,9 @@ import id.meter.dataku.data.Threshold
+ import id.meter.dataku.data.UsageMode
+ import id.meter.dataku.domain.QuotaEngine
+ import id.meter.dataku.domain.QuotaSnapshot
+-import id.meter.dataku.domain.endOfDay
++import id.meter.dataku.domain.QuotaCalendar
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.distinctUntilChanged
+ import id.meter.dataku.sync.Sampler
+ import id.meter.dataku.sync.Scheduler
+ import id.meter.dataku.sync.SyncStatus
+@@ -93,7 +95,7 @@ class MainViewModel @Inject constructor(
+                     flowOf(HomeState(loaded = true, hasAccess = hasAccess, mode = mode))
+                 } else {
+                     db.usage()
+-                        .observeTopConsumers(engine.periodStart(plan.resetAt), Long.MAX_VALUE, 20)
++                        .observeTopConsumers(engine.periodStart(plan), Long.MAX_VALUE, 20)
+                         .debounce(400)
+                         .map { top -> build(plan, hasAccess, mode, top) }
+                 }
+@@ -103,25 +105,28 @@ class MainViewModel @Inject constructor(
+ 
+     @OptIn(ExperimentalCoroutinesApi::class)
+     val daily: StateFlow<List<HistBar>> =
+-        flow { emit(System.currentTimeMillis()) }
+-            .flatMapLatest { now ->
+-                db.usage().bucketedBetween((now / DAY - 6) * DAY, now + DAY, DAY).map { pts ->
+-                    val fmt = DateTimeFormatter.ofPattern("d/M")
+-                    (6 downTo 0).map { i ->
+-                        val dayStart = (now / DAY - i) * DAY
+-                        HistBar(
+-                            Instant.ofEpochMilli(dayStart).atZone(zone).format(fmt),
+-                            pts.firstOrNull { it.at == dayStart }?.total ?: 0L
+-                        )
+-                    }
++        flow {
++            while (true) {
++                emit(LocalDate.now())
++                delay(30_000)
++            }
++        }.distinctUntilChanged().flatMapLatest { today ->
++            val first = today.minusDays(6)
++            db.usage().observeMobilePoints(QuotaCalendar.start(first), QuotaCalendar.start(today.plusDays(1))).map { pts ->
++                val totals = pts.groupBy { QuotaCalendar.date(it.at) }
++                val fmt = DateTimeFormatter.ofPattern("d/M")
++                (0L..6L).map { i ->
++                    val day = first.plusDays(i)
++                    HistBar(day.format(fmt), totals[day]?.sumOf { it.total } ?: 0L)
+                 }
+             }
++        }
+             .flowOn(Dispatchers.IO)
+             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+ 
+     private suspend fun build(plan: QuotaPlan, hasAccess: Boolean, mode: String, top: List<AppTotal>): HomeState {
+         val now = System.currentTimeMillis()
+-        val start = engine.periodStart(plan.resetAt)
++        val start = engine.periodStart(plan)
+         val snap = if (plan.active) engine.snapshot(now) else null
+         val (rx, tx) = rxTx(start)
+         val fmt = DateTimeFormatter.ofPattern("d MMM", ID)
+@@ -172,10 +177,10 @@ class MainViewModel @Inject constructor(
+         val now = System.currentTimeMillis()
+         val old = db.plan().getAny()
+         val oldDay = old?.let {
+-            Instant.ofEpochMilli(it.resetAt).atZone(zone).toLocalDate().plusDays(1).dayOfMonth
++            QuotaCalendar.anchor(it.resetAt, it.resetDay)
+         }
+         val resetAt = if (old != null && oldDay == day && old.resetAt > now) old.resetAt
+-        else computeResetAt(day, LocalDate.now())
++        else QuotaCalendar.nextReset(day, now)
+ 
+         db.plan().upsert(
+             QuotaPlan(
+@@ -185,7 +190,8 @@ class MainViewModel @Inject constructor(
+                 operatorName = old?.operatorName,
+                 isSharedPlan = old?.isSharedPlan ?: false,
+                 sharedNote = old?.sharedNote,
+-                active = active
++                active = active,
++                resetDay = day
+             )
+         )
+         db.plan().upsertThresholds(
+@@ -201,19 +207,14 @@ class MainViewModel @Inject constructor(
+         Scheduler.runNow(ctx)
+     }
+ 
+-    private fun computeResetAt(day: Int, today: LocalDate): Long {
+-        var candidate = today.withDayOfMonth(minOf(day, today.lengthOfMonth()))
+-        if (!candidate.isAfter(today)) {
+-            val next = today.plusMonths(1)
+-            candidate = next.withDayOfMonth(minOf(day, next.lengthOfMonth()))
+-        }
+-        return endOfDay(candidate.minusDays(1))
+-    }
+-
+     fun adjustRemaining(remainingGb: Double) = viewModelScope.launch {
+-        db.plan().insertAdjust(
+-            ManualAdjust(at = System.currentTimeMillis(), remainingBytes = Fmt.gbToBytes(remainingGb))
+-        )
++        withContext(Dispatchers.IO) {
++            sampler.sample()
++            val now = System.currentTimeMillis()
++            val plan = db.plan().getAny()
++            val baseline = plan?.let { db.usage().mobileUsedBetween(engine.periodStart(it), now) }
++            db.plan().insertAdjust(ManualAdjust(at = now, remainingBytes = Fmt.gbToBytes(remainingGb), usedBaseline = baseline))
++        }
+         bump.value++
+     }
+ 
+diff --git a/app/src/main/java/id/meter/dataku/ui/Screens.kt b/app/src/main/java/id/meter/dataku/ui/Screens.kt
+index 9ef1fa1..c3a29ec 100644
+--- a/app/src/main/java/id/meter/dataku/ui/Screens.kt
++++ b/app/src/main/java/id/meter/dataku/ui/Screens.kt
+@@ -159,7 +159,7 @@ private fun resetLabel(plan: QuotaPlan): String =
+         .format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale("id", "ID")))
+ 
+ private fun resetDay(plan: QuotaPlan?): Int =
+-    plan?.let { Instant.ofEpochMilli(it.resetAt).atZone(ZoneId.systemDefault()).toLocalDate().plusDays(1).dayOfMonth } ?: 1
++    plan?.let { id.meter.dataku.domain.QuotaCalendar.anchor(it.resetAt, it.resetDay) } ?: 1
+ 
+ private fun trimNum(d: Double): String = if (d % 1.0 == 0.0) d.toInt().toString() else d.toString()
+ 
+diff --git a/app/src/test/java/id/meter/dataku/QuotaAccuracyTest.kt b/app/src/test/java/id/meter/dataku/QuotaAccuracyTest.kt
+new file mode 100644
+index 0000000..cc8ef09
+--- /dev/null
++++ b/app/src/test/java/id/meter/dataku/QuotaAccuracyTest.kt
+@@ -0,0 +1,44 @@
++package id.meter.dataku
++
++import id.meter.dataku.domain.QuotaCalendar
++import id.meter.dataku.data.UsageBucket
++import id.meter.dataku.sync.sameUsage
++import java.time.LocalDate
++import java.time.ZoneId
++import org.junit.Assert.*
++import org.junit.Test
++
++class QuotaAccuracyTest {
++    private val zone = ZoneId.of("Asia/Jakarta")
++    private fun at(s: String) = QuotaCalendar.start(LocalDate.parse(s), zone)
++    @Test fun firstDayDoesNotDrift() {
++        for (month in 1..12) {
++            val date = LocalDate.of(2027, month, 1)
++            val reset = QuotaCalendar.nextReset(1, QuotaCalendar.start(date, zone), zone)
++            assertEquals(QuotaCalendar.start(date.plusMonths(1), zone)-1, reset)
++            assertEquals(QuotaCalendar.start(date, zone), QuotaCalendar.periodStart(reset, 1, zone))
++        }
++    }
++    @Test fun shortMonthKeepsAnchor() {
++        val reset = QuotaCalendar.nextReset(31, at("2028-02-01"), zone)
++        assertEquals(at("2028-02-29")-1, reset)
++        val next = QuotaCalendar.nextReset(31, reset+1, zone)
++        assertEquals(at("2028-03-31")-1, next)
++        assertEquals(at("2028-02-29"), QuotaCalendar.periodStart(next, 31, zone))
++    }
++    @Test fun localMidnight() {
++        assertEquals(LocalDate.parse("2027-03-01"), QuotaCalendar.date(at("2027-03-01"), zone))
++        assertEquals(LocalDate.parse("2027-02-28"), QuotaCalendar.date(at("2027-03-01")-1, zone))
++    }
++    @Test fun adjustmentCountsGrowthInSameBucket() {
++        assertEquals(25L, QuotaCalendar.usedAfterAdjustment(125, 100))
++        assertEquals(0L, QuotaCalendar.usedAfterAdjustment(90, 100))
++    }
++    @Test fun distributionChangesDespiteSameTotal() {
++        val a = UsageBucket(packageName="a", uid=1, rxBytes=10, txBytes=0, bucketStart=0, networkType=0, sampledAt=1)
++        val b = a.copy(packageName="b", uid=2)
++        assertFalse(sameUsage(listOf(a), listOf(b)))
++        assertFalse(sameUsage(listOf(a), listOf(a.copy(rxBytes=0, txBytes=10))))
++        assertTrue(sameUsage(listOf(a,b), listOf(b.copy(id=3),a.copy(sampledAt=2))))
++    }
++}
