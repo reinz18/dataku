@@ -42,7 +42,7 @@ interface PlanDao {
     suspend fun alreadyFired(planId: Int, level: Int, resetAt: Long): Boolean
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun markFired(row: ThresholdFired)
+    suspend fun markFired(row: ThresholdFired): Long
 
     @Query("SELECT COUNT(*) FROM threshold_fired WHERE planId = :planId")
     suspend fun firedCount(planId: Int): Int
