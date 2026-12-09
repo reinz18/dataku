@@ -513,26 +513,26 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatRow(Icons.Rounded.ArrowDownward, "Download", Fmt.bytes(animatedFloat(st.rx.toFloat()).toLong()), primary)
                     StatRow(Icons.Rounded.ArrowUpward, "Upload", Fmt.bytes(animatedFloat(st.tx.toFloat()).toLong()), MaterialTheme.colorScheme.tertiary)
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
         StatusBanner(snap)
     }
 }
 
 @Composable
 private fun StatRow(icon: ImageVector, label: String, value: String, tint: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(icon, tint, boxSize = 32.dp, iconSize = 20.dp)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconBadge(icon, tint, boxSize = 36.dp, iconSize = 22.dp)
         Spacer(Modifier.width(6.dp))
-        Column {
-            Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
