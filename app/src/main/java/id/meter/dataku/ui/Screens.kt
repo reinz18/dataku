@@ -540,9 +540,9 @@ private fun StatRow(icon: ImageVector, label: String, value: String, tint: Color
 @Composable
 private fun StatCell(icon: ImageVector, label: String, value: String, tint: Color, modifier: Modifier) {
     Row(modifier.clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = 0.12f))
-        .padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(4.dp))
         Column {
             Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
@@ -577,7 +577,7 @@ private fun StatusBanner(snap: QuotaSnapshot) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(animColor.copy(alpha = 0.16f))
             .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (safe) Icons.Rounded.CheckCircle else Icons.Rounded.Warning, null, tint = animColor, modifier = Modifier.size(20.dp))
@@ -588,7 +588,7 @@ private fun StatusBanner(snap: QuotaSnapshot) {
         if (snap.state == QuotaState.EXPIRED || snap.state == QuotaState.OVER) {
             Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             StatCell(Icons.Rounded.CalendarMonth, "Sisa Hari", "${animatedFloat(snap.daysLeft.toFloat()).toInt()} Hari", animColor, Modifier.weight(1f))
             StatCell(Icons.Rounded.Storage, "Sisa Kuota", Fmt.bytes(animatedFloat(snap.remainingBytes.toFloat()).toLong()), animColor, Modifier.weight(1f))
         }
