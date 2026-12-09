@@ -862,7 +862,7 @@ fun FloatingPillNav(selected: Int, onSelect: (Int) -> Unit) {
             modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(0.70f),
             shape = RoundedCornerShape(36.dp),
             color = cs.surfaceContainerLowest,
-            shadowElevation = 4.dp
+            shadowElevation = 2.dp
         ) {
             Row(Modifier.padding(4.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                 items.forEach { (page, label, kind) ->
