@@ -122,6 +122,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -485,10 +486,10 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
             return@DwCard
         }
 
-        val ringColor = riskColor(snap.risk, primary)
+        val ringColor = quotaIndicatorColor(snap.usedPct)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Ring(snap.usedPct / 100f, ringColor, 148.dp, 10.dp, wavy = false) {
+                Ring(snap.usedPct / 100f, ringColor, 140.dp, 6.dp, wavy = true) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             "${animatedFloat(snap.usedPct.toFloat()).toInt()}",
@@ -549,6 +550,18 @@ private fun StatCell(icon: ImageVector, label: String, value: String, modifier: 
     }
 }
 
+/** Visual-only quota palette; independent of configured warning thresholds. */
+@Composable
+private fun quotaIndicatorColor(percent: Int): Color {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return when {
+        percent < 50 -> if (dark) Color(0xFF81D99B) else Color(0xFF27834D)
+        percent < 75 -> MaterialTheme.colorScheme.primary
+        percent < 90 -> if (dark) Color(0xFFFFBC67) else Color(0xFFBC731C)
+        else -> if (dark) Color(0xFFFF9B99) else Color(0xFFC43838)
+    }
+}
+
 @Composable
 private fun StatusBanner(snap: QuotaSnapshot) {
     val safe = snap.state == QuotaState.ACTIVE && snap.risk == RiskState.SAFE
@@ -578,7 +591,7 @@ private fun StatusBanner(snap: QuotaSnapshot) {
 @Composable
 private fun LimitCard(plan: QuotaPlan, snap: QuotaSnapshot?, onEdit: () -> Unit, onAdjust: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val bar = if (snap != null) riskColor(snap.risk, scheme.primary) else scheme.primary
+    val bar = quotaIndicatorColor(snap?.usedPct ?: 0)
     val soft = scheme.onSurfaceVariant
     DwCard(shape = RoundedCornerShape(40.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -607,7 +620,7 @@ private fun LimitCard(plan: QuotaPlan, snap: QuotaSnapshot?, onEdit: () -> Unit,
         Spacer(Modifier.height(14.dp))
         val p = animatedFloat(((snap?.usedPct ?: 0) / 100f).coerceIn(0f, 1f), 1100)
         WavyLinearProgress(
-            p, bar, bar.copy(alpha = 0.18f),
+            p, bar, scheme.outlineVariant,
             Modifier.fillMaxWidth().height(20.dp)
         )
         if (snap != null) {
