@@ -528,7 +528,17 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
 @Composable
 private fun StatRow(icon: ImageVector, label: String, value: String, tint: Color) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        Canvas(Modifier.size(24.dp)) {
+            val u = size.width / 24f
+            val down = icon == Icons.Rounded.ArrowDownward
+            val tip = if (down) 19f else 5f
+            val wing = if (down) 12f else 12f
+            fun segment(x: Float, y: Float, xx: Float, yy: Float) =
+                drawLine(tint, Offset(x*u, y*u), Offset(xx*u, yy*u), 1.7f*u, StrokeCap.Round)
+            segment(12f, 5f, 12f, 19f)
+            segment(5f, wing, 12f, tip)
+            segment(12f, tip, 19f, wing)
+        }
         Spacer(Modifier.width(6.dp))
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
