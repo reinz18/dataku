@@ -527,25 +527,38 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
 
 @Composable
 private fun StatRow(icon: ImageVector, label: String, value: String, tint: Color) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(24.dp)) {
-            val u = size.width / 24f
-            val down = icon == Icons.Rounded.ArrowDownward
-            val tip = if (down) 19f else 5f
-            val wing = if (down) 12f else 12f
-            fun segment(x: Float, y: Float, xx: Float, yy: Float) =
-                drawLine(tint, Offset(x*u, y*u), Offset(xx*u, yy*u), 1.7f*u, StrokeCap.Round)
-            segment(12f, 5f, 12f, 19f)
-            segment(5f, wing, 12f, tip)
-            segment(12f, tip, 19f, wing)
+    val split = value.lastIndexOf(' ')
+    val amount = if (split > 0) value.substring(0, split) else value
+    val unit = if (split > 0) value.substring(split) else ""
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(androidx.compose.ui.text.buildAnnotatedString {
+                append(amount)
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 14.sp))
+                append(unit)
+                pop()
+            }, fontSize = 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.width(6.dp))
-        Column(Modifier.weight(1f)) {
-            Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.ExtraBold)
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(24.dp)) {
+                val u = size.width / 24f
+                val down = icon == Icons.Rounded.ArrowDownward
+                val tip = if (down) 20f else 4f
+                val wing = if (down) 13f else 11f
+                fun segment(x: Float, y: Float, xx: Float, yy: Float) =
+                    drawLine(tint, Offset(x*u, y*u), Offset(xx*u, yy*u), 3f*u, StrokeCap.Round)
+                segment(12f, 4f, 12f, 20f)
+                segment(5f, wing, 12f, tip)
+                segment(12f, tip, 19f, wing)
+            }
         }
     }
 }
+
 
 @Composable
 private fun StatCell(icon: ImageVector, label: String, value: String, tint: Color, modifier: Modifier) {
