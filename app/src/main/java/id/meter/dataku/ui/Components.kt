@@ -236,7 +236,7 @@ fun DwStaticPage(title: String, onBack: (() -> Unit)? = null, content: @Composab
             if (onBack != null) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali") }
             }
-            Text(title, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+            Text(title, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
         }
         content()
     }
