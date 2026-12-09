@@ -530,7 +530,7 @@ private fun StatRow(icon: ImageVector, label: String, value: String, tint: Color
     val split = value.lastIndexOf(' ')
     val amount = if (split > 0) value.substring(0, split) else value
     val unit = if (split > 0) value.substring(split) else ""
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 8.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.10f)).padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -563,9 +563,9 @@ private fun StatRow(icon: ImageVector, label: String, value: String, tint: Color
 @Composable
 private fun StatCell(icon: ImageVector, label: String, value: String, tint: Color, modifier: Modifier) {
     Row(modifier.clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = 0.12f))
-        .padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(8.dp))
         Column {
             Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -611,7 +611,7 @@ private fun StatusBanner(snap: QuotaSnapshot) {
         if (snap.state == QuotaState.EXPIRED || snap.state == QuotaState.OVER) {
             Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             StatCell(Icons.Rounded.CalendarMonth, "Sisa Hari", "${animatedFloat(snap.daysLeft.toFloat()).toInt()} Hari", animColor, Modifier.weight(1f))
             StatCell(Icons.Rounded.Storage, "Sisa Kuota", Fmt.bytes(animatedFloat(snap.remainingBytes.toFloat()).toLong()), animColor, Modifier.weight(1f))
         }
