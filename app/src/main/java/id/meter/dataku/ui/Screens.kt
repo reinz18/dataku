@@ -328,14 +328,14 @@ private fun HomeScreen(
     val plan = st.plan ?: return
     val badge = st.snap?.let { sn -> st.thresholds.count { sn.usedPct >= it.percent } } ?: 0
     var showAdjust by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
+    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)) {
         Header(badge, onRefresh, onNotif)
     }
     LazyColumn(
         Modifier.fillMaxWidth().weight(1f),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (!st.hasAccess) item { AccessBanner(onGrant) }
         item { Staggered(1) { ModeCard(st.mode, onMode, onDetail) } }
@@ -438,7 +438,7 @@ private fun ModeCard(mode: String, onMode: (String) -> Unit, onDetail: () -> Uni
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(Icons.Rounded.Shield, MaterialTheme.colorScheme.primary, boxSize = 40.dp, iconSize = 20.dp)
             Spacer(Modifier.width(10.dp))
-            Text("Mode Pemakaian", fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Mode Pemakaian", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(
                 "Lihat Detail ›", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp,
                 modifier = Modifier.clickable(onClick = onDetail)
@@ -475,7 +475,7 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(Icons.Rounded.SignalCellularAlt, primary, boxSize = 40.dp, iconSize = 22.dp)
             Spacer(Modifier.width(10.dp))
-            Text("Data Seluler", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text("Data Seluler", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(10.dp))
             Pill("Utama", MaterialTheme.colorScheme.tertiary)
             Spacer(Modifier.weight(1f))
@@ -499,8 +499,8 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("${animatedFloat(snap.usedPct.toFloat()).toInt()}",
                             fontSize = if (ringSize >= 160.dp) 36.sp else 28.sp,
-                            fontWeight = FontWeight.Bold, color = ringColor)
-                        Text("%", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ringColor,
+                            fontWeight = FontWeight.SemiBold, color = ringColor)
+                        Text("%", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ringColor,
                             modifier = Modifier.padding(bottom = 5.dp))
                     }
                     Text("terpakai", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -520,7 +520,7 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
         StatusBanner(snap)
     }
 }
@@ -532,14 +532,14 @@ private fun StatRow(icon: ImageVector, label: String, value: String, tint: Color
     val unit = if (split > 0) value.substring(split) else ""
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        Column(Modifier.weight(1f, fill = false)) {
+        Column(Modifier.weight(1f)) {
             Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(androidx.compose.ui.text.buildAnnotatedString {
                 append(amount)
-                pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 14.sp))
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium))
                 append(unit)
                 pop()
-            }, fontSize = 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.ExtraBold)
+            }, fontSize = 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.width(6.dp))
         Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.18f)),
@@ -568,7 +568,7 @@ private fun StatCell(icon: ImageVector, label: String, value: String, tint: Colo
         Spacer(Modifier.width(4.dp))
         Column {
             Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -605,7 +605,7 @@ private fun StatusBanner(snap: QuotaSnapshot) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (safe) Icons.Rounded.CheckCircle else Icons.Rounded.Warning, null, tint = animColor, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
-            Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = animColor)
+            Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = animColor)
             Text("Sisa ${snap.remainingPct}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (snap.state == QuotaState.EXPIRED || snap.state == QuotaState.OVER) {
@@ -628,7 +628,7 @@ private fun LimitCard(plan: QuotaPlan, snap: QuotaSnapshot?, onEdit: () -> Unit,
             IconBadge(Icons.Rounded.DataUsage, scheme.primary, boxSize = 40.dp, iconSize = 20.dp)
             Spacer(Modifier.width(10.dp))
             Text(
-                "Limit Bulanan", fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                "Limit Bulanan", fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface, modifier = Modifier.weight(1f)
             )
             SplitButton(
@@ -640,8 +640,8 @@ private fun LimitCard(plan: QuotaPlan, snap: QuotaSnapshot?, onEdit: () -> Unit,
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(Fmt.gb(plan.totalBytes), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onSurface)
-            Text(" / Bulan", fontSize = 18.sp, color = soft, modifier = Modifier.padding(bottom = 4.dp))
+            Text(Fmt.gb(plan.totalBytes), fontSize = 27.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface)
+            Text(" / Bulan", fontSize = 16.sp, color = soft, modifier = Modifier.padding(bottom = 4.dp))
             Spacer(Modifier.weight(1f))
             Icon(Icons.Rounded.Refresh, null, tint = soft, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
