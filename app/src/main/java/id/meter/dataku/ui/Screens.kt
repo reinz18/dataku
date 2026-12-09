@@ -475,7 +475,7 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
             Pill("Utama", MaterialTheme.colorScheme.tertiary)
             Spacer(Modifier.weight(1f))
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
         val snap = st.snap
         if (snap == null) {
@@ -492,35 +492,36 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             "${animatedFloat(snap.usedPct.toFloat()).toInt()}",
-                            fontSize = 36.sp, fontWeight = FontWeight.Bold, color = ringColor
+                            fontSize = 30.sp, fontWeight = FontWeight.Bold, color = ringColor
                         )
                         Text(
                             "%", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ringColor,
                             modifier = Modifier.padding(bottom = 5.dp)
                         )
                     }
-                    Text("terpakai", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("terpakai", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "${Fmt.bytes(animatedFloat((snap.totalBytes - snap.remainingBytes).toFloat()).toLong())} / ${Fmt.gb(snap.totalBytes)}",
+                        modifier = Modifier.width(96.dp),
+                        fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "${Fmt.bytes(animatedFloat((snap.totalBytes - snap.remainingBytes).toFloat()).toLong())} / ${Fmt.gb(snap.totalBytes)}",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
             Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(140.dp).background(MaterialTheme.colorScheme.outlineVariant))
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatRow(Icons.Rounded.ArrowDownward, "Download", Fmt.bytes(animatedFloat(st.rx.toFloat()).toLong()), primary)
                 StatRow(Icons.Rounded.ArrowUpward, "Upload", Fmt.bytes(animatedFloat(st.tx.toFloat()).toLong()), MaterialTheme.colorScheme.tertiary)
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth()) {
             StatCell(Icons.Rounded.CalendarMonth, "Sisa Hari", "${animatedFloat(snap.daysLeft.toFloat()).toInt()} Hari", Modifier.weight(1f))
             StatCell(Icons.Rounded.Storage, "Sisa Kuota", Fmt.bytes(animatedFloat(snap.remainingBytes.toFloat()).toLong()), Modifier.weight(1f))
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         StatusBanner(snap)
     }
 }
@@ -887,7 +888,7 @@ private fun ModeLimitScreen(
     val total = totalText.replace(',', '.').toDoubleOrNull() ?: 0.0
     val number = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
-    DwPage(
+    DwPinnedPage(
         title = if (firstRun) "Atur Kuota Data" else "Mode Pemakaian & Limit",
         onBack = if (firstRun) null else onBack
     ) {
