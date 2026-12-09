@@ -474,7 +474,6 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Pill("Utama", MaterialTheme.colorScheme.tertiary)
             Spacer(Modifier.weight(1f))
-            Icon(Icons.Rounded.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(12.dp))
 
@@ -593,7 +592,7 @@ private fun LimitCard(plan: QuotaPlan, snap: QuotaSnapshot?, onEdit: () -> Unit,
     val scheme = MaterialTheme.colorScheme
     val bar = quotaIndicatorColor(snap?.usedPct ?: 0)
     val soft = scheme.onSurfaceVariant
-    DwCard(shape = RoundedCornerShape(40.dp)) {
+    DwCard(shape = RoundedCornerShape(28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(Icons.Rounded.DataUsage, scheme.primary, boxSize = 40.dp, iconSize = 20.dp)
             Spacer(Modifier.width(10.dp))
@@ -661,7 +660,7 @@ private fun HistoryScreen(
 ) {
     DwFixedTopPage(
         top = {
-            DwCard(shape = RoundedCornerShape(40.dp)) {
+            DwCard(shape = RoundedCornerShape(28.dp)) {
                 Text("Riwayat · 7 hari terakhir (data seluler)", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
                 HistChart(daily)
@@ -682,8 +681,8 @@ private fun HistoryScreen(
 
 @Composable
 private fun AppRow(app: AppTotal, onBlock: (String) -> Unit, onUnblock: (String) -> Unit) {
-    DwCard(shape = RoundedCornerShape(50)) {
-        Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    DwCard(shape = RoundedCornerShape(24.dp)) {
+        Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(app.label ?: app.packageName, maxLines = 1, fontWeight = FontWeight.SemiBold)
                 Text(Fmt.bytes(app.total), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -691,7 +690,7 @@ private fun AppRow(app: AppTotal, onBlock: (String) -> Unit, onUnblock: (String)
             if (app.blocked) {
                 TextButton(onClick = { onUnblock(app.packageName) }) { Text("Buka") }
             } else {
-                TextButton(onClick = { onBlock(app.packageName) }) { Text("Blokir") }
+                OutlinedButton(onClick = { onBlock(app.packageName) }) { Text("Blokir") }
             }
         }
     }
@@ -797,7 +796,7 @@ private fun MoreScreen(
             if (st.hasAccess) "Aktif" else "Belum aktif, ketuk untuk membuka pengaturan", onGrant
         )
         Card(
-            shape = RoundedCornerShape(50),
+            shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -811,7 +810,7 @@ private fun MoreScreen(
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
         }
-        DwCard(shape = RoundedCornerShape(40.dp)) {
+        DwCard(shape = RoundedCornerShape(28.dp)) {
             Text("Tema", fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             ConnectedButtonGroup(
@@ -821,7 +820,7 @@ private fun MoreScreen(
             )
         }
         Card(
-            shape = RoundedCornerShape(50),
+            shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -840,7 +839,7 @@ private fun MoreScreen(
 
 @Composable
 private fun MoreRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(24.dp)
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
