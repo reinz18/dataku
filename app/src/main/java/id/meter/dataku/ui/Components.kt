@@ -1,6 +1,9 @@
 package id.meter.dataku.ui
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.NavigationBar
@@ -825,34 +828,36 @@ fun FloatingPillNav(selected: Int, onSelect: (Int) -> Unit) {
     // (kode halaman, label, jenis ikon)
     val items = listOf(Triple(0, "Beranda", 0), Triple(1, "Riwayat", 1), Triple(3, "Setting", 2))
     Row(
-        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 36.dp, vertical = 14.dp)
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(0.70f).widthIn(min = 224.dp, max = 360.dp),
             shape = RoundedCornerShape(36.dp),
             color = cs.surfaceContainerLowest,
-            shadowElevation = 10.dp
+            shadowElevation = 4.dp
         ) {
-            Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(4.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                 items.forEach { (page, label, kind) ->
                     val t by animateFloatAsState(
                         if (selected == page) 1f else 0f,
-                        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessLow),
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
                         label = "nav"
                     )
                     val f = t.coerceIn(0f, 1f)
                     Box(
-                        Modifier.weight(1f + 1.5f * f).height(52.dp)
+                        Modifier.weight(1f + 1.5f * f).height(48.dp)
                             .clip(RoundedCornerShape(26.dp))
-                            .background(cs.primaryContainer.copy(alpha = f))
-                            .clickable { onSelect(page) },
+                            .background(cs.primary.copy(alpha = f))
+                            .selectable(selected = selected == page, role = Role.Tab, onClick = { onSelect(page) })
+                            .semantics { contentDescription = label },
                         contentAlignment = Alignment.Center
                     ) {
                         Row(
                             Modifier.wrapContentWidth(unbounded = true),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            NavGlyph(kind, lerp(cs.onSurfaceVariant, cs.onPrimaryContainer, f))
+                            NavGlyph(kind, lerp(cs.onSurfaceVariant, cs.onPrimary, f))
                             Text(
                                 label,
                                 color = cs.onPrimaryContainer,
@@ -861,7 +866,7 @@ fun FloatingPillNav(selected: Int, onSelect: (Int) -> Unit) {
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier
-                                    .padding(start = (8f * f).dp)
+                                    .padding(start = (4f * f).dp)
                                     .layout { measurable, constraints ->
                                         val p = measurable.measure(
                                             constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
