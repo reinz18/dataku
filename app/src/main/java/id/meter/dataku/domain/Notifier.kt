@@ -12,7 +12,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.view.View
@@ -58,32 +57,67 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    /** Bar garis bulat dengan titik batas peringatan, sama dengan kartu di dalam aplikasi. */
+    private data class BarKey(val pct: Int, val marks: List<Int>, val dark: Boolean)
+    private var cachedBar: Pair<BarKey, Bitmap>? = null
+
+    /** Static wave; reuse the last bitmap when the visual state is unchanged. */
+    @Synchronized
     private fun barBitmap(pct: Int, marks: List<Int>): Bitmap {
-        val w = 1000
+        val dark = (ctx.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val key = BarKey(pct.coerceIn(0, 100), marks.filter { it in 1..99 }.distinct().sorted(), dark)
+        cachedBar?.let { if (it.first == key) return it.second }
+        val w = 720
         val h = 40
-        val bar = 20f
-        val top = (h - bar) / 2f
+        val stroke = 10f
+        val cy = h / 2f
+        val left = stroke / 2f
+        val right = w - left
+        val span = right - left
+        val end = left + span * key.pct / 100f
+        val color = when {
+            key.pct < 50 -> if (dark) 0xFF81D99B.toInt() else 0xFF27834D.toInt()
+            key.pct < 75 -> if (dark) 0xFFAEC6FF.toInt() else 0xFF164A9E.toInt()
+            key.pct < 90 -> if (dark) 0xFFFFBC67.toInt() else 0xFFBC731C.toInt()
+            else -> if (dark) 0xFFFF9B99.toInt() else 0xFFC43838.toInt()
+        }
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val color = if (pct >= 100) 0xFFEF5350.toInt() else 0xFF4C8DF6.toInt()
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val r = bar / 2f
-        p.color = 0x44808080
-        c.drawRoundRect(RectF(0f, top, w.toFloat(), top + bar), r, r, p)
-        val fillW = (w * pct.coerceIn(0, 100) / 100f).coerceAtLeast(if (pct > 0) bar else 0f)
-        if (fillW > 0f) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val trackStart = if (key.pct == 0) left else end + 18f
+        if (key.pct < 100 && trackStart < right) {
+            p.color = if (dark) 0xFF626875.toInt() else 0xFFB8BEC9.toInt()
+            c.drawLine(trackStart, cy, right, cy, p)
+        }
+        if (key.pct > 0) {
+            val path = android.graphics.Path()
+            val steps = kotlin.math.ceil((end - left) / 2f).toInt().coerceAtLeast(1)
+            for (i in 0..steps) {
+                val x = (end - left) * i / steps
+                val y = cy + 6f * kotlin.math.sin(x / 54f * 2f * Math.PI.toFloat())
+                if (i == 0) path.moveTo(left + x, y) else path.lineTo(left + x, y)
+            }
             p.color = color
-            c.drawRoundRect(RectF(0f, top, fillW, top + bar), r, r, p)
+            c.drawPath(path, p)
         }
-        val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
-        val span = w - h.toFloat()
-        marks.filter { it in 1..99 }.forEach { m ->
-            val x = h / 2f + span * (m / 100f)
-            c.drawCircle(x, h / 2f, 13f, clear)
-            p.color = if (pct >= m) color else 0xAA808080.toInt()
-            c.drawCircle(x, h / 2f, 7.5f, p)
+        val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
         }
+        p.style = Paint.Style.FILL
+        key.marks.forEach { m ->
+            val x = left + span * m / 100f
+            c.drawCircle(x, cy, 12f, clear)
+            p.color = if (key.pct >= m) color else 0xFF808080.toInt()
+            c.drawCircle(x, cy, 6f, p)
+        }
+        // Do not recycle: previously posted RemoteViews may still reference the bitmap.
+        cachedBar = key to bmp
         return bmp
     }
 
@@ -133,7 +167,7 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
         NotificationManagerCompat.from(ctx).notify(id, n)
     }
 
-    /** usedPct != null: kartu meter kustom (persen besar + bar garis bulat) seperti di dalam aplikasi. */
+    /** usedPct != null: kartu meter kustom (persen besar + bar bergelombang) seperti di dalam aplikasi. */
     @SuppressLint("MissingPermission")
     fun alert(id: Int, title: String, text: String, usedPct: Int? = null) {
         if (Build.VERSION.SDK_INT >= 33 &&
