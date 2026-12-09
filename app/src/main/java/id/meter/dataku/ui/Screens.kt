@@ -218,7 +218,10 @@ fun AppRoot(
                     AnimatedContent(
                         targetState = if (!st.loaded) -1 else current,
                         transitionSpec = {
-                            fadeIn(tween(240, delayMillis = 60)) togetherWith fadeOut(tween(120))
+                            (fadeIn(tween(200, delayMillis = 30)) +
+                                slideInHorizontally(tween(240, easing = EmphasizedEasing)) {
+                                    if (targetState > initialState) it / 24 else -it / 24
+                                }) togetherWith fadeOut(tween(100))
                         },
                         label = "page"
                     ) { target ->
