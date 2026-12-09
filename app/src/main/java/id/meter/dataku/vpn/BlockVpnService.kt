@@ -74,8 +74,8 @@ class BlockVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("vpn_status", "DATAKU VPN", NotificationManager.IMPORTANCE_LOW))
-        startForeground(701, Notification.Builder(this, "vpn_status").setSmallIcon(android.R.drawable.ic_lock_lock).setContentTitle("DATAKU").setContentText("Proteksi VPN aktif").setOngoing(true).build())
+        nm.createNotificationChannel(NotificationChannel("vpn_service_quiet", "Layanan proteksi (latar belakang)", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false); setSound(null, null); enableVibration(false) })
+        startForeground(701, Notification.Builder(this, "vpn_service_quiet").setSmallIcon(android.R.drawable.ic_lock_lock).setContentTitle("DATAKU").setContentText("Proteksi VPN aktif").setOnlyAlertOnce(true).setOngoing(true).build())
         if (!watching) {
             watching = true
             cm = getSystemService(ConnectivityManager::class.java)
