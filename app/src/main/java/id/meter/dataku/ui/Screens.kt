@@ -77,6 +77,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Eco
@@ -488,7 +489,7 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
 
         val ringColor = quotaIndicatorColor(snap.usedPct)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val ringSize = (maxWidth - 136.dp).coerceIn(120.dp, 180.dp)
+            val ringSize = (maxWidth - 136.dp).coerceIn(100.dp, 140.dp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Ring(snap.usedPct / 100f, ringColor, ringSize, 6.dp, wavy = true) {
@@ -508,7 +509,7 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(Modifier.width(24.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     StatRow(Icons.Rounded.ArrowDownward, "Download", Fmt.bytes(animatedFloat(st.rx.toFloat()).toLong()), primary)
@@ -665,12 +666,13 @@ private fun HistoryScreen(
     DwFixedTopPage(
         top = {
             DwCard(shape = RoundedCornerShape(28.dp)) {
-                Text("Riwayat · 7 hari terakhir (data seluler)", fontWeight = FontWeight.Bold)
+                Text("Riwayat · 7 hari terakhir (data seluler)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(Modifier.height(12.dp))
                 HistChart(daily)
             }
             Column {
-                Text("Pemakai teratas", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Pemakai teratas", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "Blokir manual memutus internet aplikasi di Wi-Fi dan data seluler.",
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -692,7 +694,7 @@ private fun AppRow(app: AppTotal, onBlock: (String) -> Unit, onUnblock: (String)
                 Text(Fmt.bytes(app.total), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (app.blocked) {
-                TextButton(onClick = { onUnblock(app.packageName) }) { Text("Buka") }
+                FilledTonalButton(onClick = { onUnblock(app.packageName) }) { Text("Buka") }
             } else {
                 OutlinedButton(onClick = { onBlock(app.packageName) }) { Text("Blokir") }
             }
@@ -809,7 +811,7 @@ private fun MoreScreen(
                 supportingContent = {
                     Text(if (alwaysNotif) "Meter kuota tampil terus di panel" else "Hanya muncul saat limit tercapai")
                 },
-                trailingContent = { Switch(alwaysNotif, onAlwaysNotif) },
+                trailingContent = { SettingsSwitch(alwaysNotif, onAlwaysNotif) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
@@ -833,12 +835,24 @@ private fun MoreScreen(
                 supportingContent = {
                     Text(if (dynamicOk) "Ikuti warna wallpaper (Material You)" else "Butuh Android 12 atau lebih baru")
                 },
-                trailingContent = { Switch(dynamicColor, onDynamicColor, enabled = dynamicOk) },
+                trailingContent = { SettingsSwitch(dynamicColor, onDynamicColor, enabled = dynamicOk) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
         }
     }
+}
+
+@Composable
+private fun SettingsSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onChange,
+        enabled = enabled,
+        thumbContent = if (checked) {
+            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+        } else null
+    )
 }
 
 @Composable
