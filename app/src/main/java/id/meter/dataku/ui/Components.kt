@@ -814,10 +814,37 @@ fun RoundedCogIcon(tint: Color, modifier: Modifier = Modifier) {
 
 @Composable
 private fun NavGlyph(kind: Int, tint: Color) {
-    when (kind) {
-        0 -> Icon(Icons.Rounded.Home, null, tint = tint)
-        1 -> Icon(Icons.Rounded.BarChart, null, tint = tint)
-        else -> RoundedCogIcon(tint)
+    Canvas(Modifier.size(24.dp)) {
+        val u = size.width / 24f
+        val stroke = Stroke(1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun line(x: Float, y: Float, xx: Float, yy: Float) =
+            drawLine(tint, Offset(x*u,y*u), Offset(xx*u,yy*u), 1.8f*u, StrokeCap.Round)
+        when (kind) {
+            0 -> {
+                val p = Path().apply {
+                    moveTo(3*u,10*u); lineTo(12*u,3*u); lineTo(21*u,10*u)
+                    lineTo(21*u,20*u); lineTo(15*u,20*u); lineTo(15*u,14*u)
+                    lineTo(9*u,14*u); lineTo(9*u,20*u); lineTo(3*u,20*u); close()
+                }
+                drawPath(p,tint,style=stroke)
+            }
+            1 -> {
+                line(5f,20f,5f,11f); line(12f,20f,12f,4f); line(19f,20f,19f,8f)
+            }
+            else -> {
+                val p = Path()
+                for (i in 0 until 48) {
+                    val angle = i * Math.PI / 24.0
+                    val radius = if (i % 6 in 1..3) 10f else 7.8f
+                    val x = (12f + radius * kotlin.math.cos(angle).toFloat()) * u
+                    val y = (12f + radius * kotlin.math.sin(angle).toFloat()) * u
+                    if (i == 0) p.moveTo(x,y) else p.lineTo(x,y)
+                }
+                p.close()
+                drawPath(p,tint,style=stroke)
+                drawCircle(tint,3.2f*u,Offset(12*u,12*u),style=stroke)
+            }
+        }
     }
 }
 
@@ -832,7 +859,7 @@ fun FloatingPillNav(selected: Int, onSelect: (Int) -> Unit) {
         horizontalArrangement = Arrangement.Center
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.70f).widthIn(min = 224.dp, max = 360.dp),
+            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(0.70f),
             shape = RoundedCornerShape(36.dp),
             color = cs.surfaceContainerLowest,
             shadowElevation = 4.dp
@@ -860,7 +887,7 @@ fun FloatingPillNav(selected: Int, onSelect: (Int) -> Unit) {
                             NavGlyph(kind, lerp(cs.onSurfaceVariant, cs.onPrimary, f))
                             Text(
                                 label,
-                                color = cs.onPrimaryContainer,
+                                color = cs.onPrimary,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp,
                                 maxLines = 1,
