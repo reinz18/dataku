@@ -520,19 +520,19 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
         StatusBanner(snap)
     }
 }
 
 @Composable
 private fun StatRow(icon: ImageVector, label: String, value: String, tint: Color) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(icon, tint, boxSize = 36.dp, iconSize = 22.dp)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(6.dp))
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Text(value, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
