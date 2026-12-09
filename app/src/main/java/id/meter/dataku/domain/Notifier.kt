@@ -124,9 +124,9 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
     /** Notifikasi meter yang selalu tampil: persen terpakai, jumlah GB, dan bar bertitik. */
     fun meter(snap: QuotaSnapshot, marks: List<Int>): Notification {
         val pct = snap.usedPct.coerceIn(0, 100)
-        val usedGb = Fmt.gb(snap.usedBytes)
+        val usedGb = Fmt.gb((snap.totalBytes - snap.remainingBytes).coerceAtLeast(0L))
         val totalGb = Fmt.gb(snap.totalBytes)
-        val rv = RemoteViews(ctx.packageName, R.layout.notif_meter).apply {
+        fun meterView(layout: Int) = RemoteViews(ctx.packageName, layout).apply {
             setViewVisibility(R.id.n_title, View.GONE)
             setViewVisibility(R.id.n_text, View.GONE)
             setTextViewText(R.id.n_pct, "$pct%")
@@ -137,8 +137,8 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
         return NotificationCompat.Builder(ctx, CH_METER)
             .setSmallIcon(R.drawable.ic_stat_data)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-            .setCustomContentView(rv)
-            .setCustomBigContentView(rv)
+            .setCustomContentView(meterView(R.layout.notif_meter_compact))
+            .setCustomBigContentView(meterView(R.layout.notif_meter))
             .setContentIntent(openApp())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -190,7 +190,6 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
                         setImageViewBitmap(R.id.n_bar, barBitmap(pct, emptyList()))
                     }
                     setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                    setCustomContentView(rv)
                     setCustomBigContentView(rv)
                 }
             }
