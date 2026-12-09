@@ -50,6 +50,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -486,42 +487,36 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
         }
 
         val ringColor = quotaIndicatorColor(snap.usedPct)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Ring(snap.usedPct / 100f, ringColor, 140.dp, 6.dp, wavy = true) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val ringSize = (maxWidth - 136.dp).coerceIn(120.dp, 180.dp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                Ring(snap.usedPct / 100f, ringColor, ringSize, 6.dp, wavy = true) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            "${animatedFloat(snap.usedPct.toFloat()).toInt()}",
-                            fontSize = 30.sp, fontWeight = FontWeight.Bold, color = ringColor
-                        )
-                        Text(
-                            "%", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ringColor,
-                            modifier = Modifier.padding(bottom = 5.dp)
-                        )
+                        Text("${animatedFloat(snap.usedPct.toFloat()).toInt()}",
+                            fontSize = if (ringSize >= 160.dp) 36.sp else 28.sp,
+                            fontWeight = FontWeight.Bold, color = ringColor)
+                        Text("%", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ringColor,
+                            modifier = Modifier.padding(bottom = 5.dp))
                     }
                     Text("terpakai", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         "${Fmt.bytes(animatedFloat((snap.totalBytes - snap.remainingBytes).toFloat()).toLong())} / ${Fmt.gb(snap.totalBytes)}",
-                        modifier = Modifier.width(96.dp),
-                        fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.width(ringSize * 0.68f),
+                        fontSize = if (ringSize >= 160.dp) 12.sp else 10.sp,
+                        lineHeight = 13.sp, textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-            Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(140.dp).background(MaterialTheme.colorScheme.outlineVariant))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatRow(Icons.Rounded.ArrowDownward, "Download", Fmt.bytes(animatedFloat(st.rx.toFloat()).toLong()), primary)
-                StatRow(Icons.Rounded.ArrowUpward, "Upload", Fmt.bytes(animatedFloat(st.tx.toFloat()).toLong()), MaterialTheme.colorScheme.tertiary)
+                Spacer(Modifier.width(24.dp))
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    StatRow(Icons.Rounded.ArrowDownward, "Download", Fmt.bytes(animatedFloat(st.rx.toFloat()).toLong()), primary)
+                    StatRow(Icons.Rounded.ArrowUpward, "Upload", Fmt.bytes(animatedFloat(st.tx.toFloat()).toLong()), MaterialTheme.colorScheme.tertiary)
+                }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth()) {
-            StatCell(Icons.Rounded.CalendarMonth, "Sisa Hari", "${animatedFloat(snap.daysLeft.toFloat()).toInt()} Hari", Modifier.weight(1f))
-            StatCell(Icons.Rounded.Storage, "Sisa Kuota", Fmt.bytes(animatedFloat(snap.remainingBytes.toFloat()).toLong()), Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
         StatusBanner(snap)
     }
 }
@@ -529,8 +524,8 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
 @Composable
 private fun StatRow(icon: ImageVector, label: String, value: String, tint: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(icon, tint, boxSize = 40.dp, iconSize = 20.dp)
-        Spacer(Modifier.width(10.dp))
+        IconBadge(icon, tint, boxSize = 32.dp, iconSize = 20.dp)
+        Spacer(Modifier.width(6.dp))
         Column {
             Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
@@ -539,13 +534,14 @@ private fun StatRow(icon: ImageVector, label: String, value: String, tint: Color
 }
 
 @Composable
-private fun StatCell(icon: ImageVector, label: String, value: String, modifier: Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(icon, MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(10.dp))
+private fun StatCell(icon: ImageVector, label: String, value: String, tint: Color, modifier: Modifier) {
+    Row(modifier.clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = 0.12f))
+        .padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(6.dp))
         Column {
-            Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
@@ -574,16 +570,23 @@ private fun StatusBanner(snap: QuotaSnapshot) {
         else -> Triple(Dw.Red, "Batas tercapai", "Sisa tinggal ${snap.remainingPct}%.")
     }
     val animColor by animateColorAsState(color, label = "banner")
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(animColor.copy(alpha = 0.16f))
-            .padding(horizontal = 22.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(animColor.copy(alpha = 0.16f))
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Icon(if (safe) Icons.Rounded.CheckCircle else Icons.Rounded.Warning, null, tint = animColor, modifier = Modifier.size(32.dp))
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = animColor)
-            Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (safe) Icons.Rounded.CheckCircle else Icons.Rounded.Warning, null, tint = animColor, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = animColor)
+            Text("Sisa ${snap.remainingPct}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (snap.state == QuotaState.EXPIRED || snap.state == QuotaState.OVER) {
+            Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCell(Icons.Rounded.CalendarMonth, "Sisa Hari", "${animatedFloat(snap.daysLeft.toFloat()).toInt()} Hari", animColor, Modifier.weight(1f))
+            StatCell(Icons.Rounded.Storage, "Sisa Kuota", Fmt.bytes(animatedFloat(snap.remainingBytes.toFloat()).toLong()), animColor, Modifier.weight(1f))
         }
     }
 }
