@@ -567,8 +567,8 @@ private fun StatCell(icon: ImageVector, label: String, value: String, tint: Colo
         Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(8.dp))
         Column {
-            Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, fontSize = 11.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, fontSize = 16.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
