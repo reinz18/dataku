@@ -492,7 +492,7 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
 
         val ringColor = quotaIndicatorColor(snap.usedPct)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val ringSize = (maxWidth - 136.dp).coerceIn(100.dp, 140.dp)
+            val ringSize = (maxWidth - 112.dp).coerceIn(128.dp, 176.dp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Ring(snap.usedPct / 100f, ringColor, ringSize, 6.dp, wavy = true) {
@@ -505,14 +505,14 @@ private fun CellularCard(st: HomeState, onDetail: () -> Unit) {
                     }
                     Text("terpakai", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "${Fmt.bytes(animatedFloat((snap.totalBytes - snap.remainingBytes).toFloat()).toLong())} / ${Fmt.gb(snap.totalBytes)}",
-                        modifier = Modifier.width(ringSize * 0.68f),
+                        "${Fmt.bytes(animatedFloat((snap.totalBytes - snap.remainingBytes).toFloat()).toLong())}\n/ ${Fmt.gb(snap.totalBytes)}",
+                        modifier = Modifier.width(ringSize * 0.60f),
                         fontSize = if (ringSize >= 160.dp) 12.sp else 10.sp,
                         lineHeight = 13.sp, textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     StatRow(Icons.Rounded.ArrowDownward, "Download", Fmt.bytes(animatedFloat(st.rx.toFloat()).toLong()), primary)
