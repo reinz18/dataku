@@ -196,6 +196,7 @@ fun DwPage(title: String, onBack: (() -> Unit)? = null, content: LazyListScope.(
 }
 
 /** Fixed header; only the content list scrolls. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DwPinnedPage(title: String, onBack: (() -> Unit)? = null, content: LazyListScope.() -> Unit) {
     Scaffold(
