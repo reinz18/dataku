@@ -84,6 +84,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -188,6 +189,32 @@ fun DwPage(title: String, onBack: (() -> Unit)? = null, content: LazyListScope.(
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = pad.calculateTopPadding() + 8.dp, bottom = 120.dp
             ),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content
+        )
+    }
+}
+
+/** Fixed header; only the content list scrolls. */
+@Composable
+fun DwPinnedPage(title: String, onBack: (() -> Unit)? = null, content: LazyListScope.() -> Unit) {
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = {
+            TopAppBar(
+                title = { Text(title, fontWeight = FontWeight.ExtraBold) },
+                navigationIcon = {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali") }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            )
+        }
+    ) { pad ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(pad),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             content = content
         )
@@ -492,35 +519,22 @@ fun ConnectedButtonGroup(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(24.dp)
-    BoxWithConstraints(
-        modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        val segment = maxWidth / options.size
-        val indicator by animateDpAsState(
-            targetValue = segment * selected,
-            animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
-            label = "indicator"
-        )
-        Box(
-            Modifier.offset(x = indicator).width(segment).height(48.dp).padding(4.dp)
-                .clip(shape).background(MaterialTheme.colorScheme.primary)
-        )
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
-            options.forEachIndexed { i, label ->
-                val sel = i == selected
-                val fg by animateColorAsState(
-                    if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    label = "fg"
-                )
-                Box(
-                    Modifier.weight(1f).heightIn(min = 48.dp).selectable(
-                        selected = sel, onClick = { onSelect(i) }, role = Role.RadioButton
-                    ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                }
+    Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        options.forEachIndexed { i, label ->
+            val sel = i == selected
+            val start by animateDpAsState(if (sel || i == 0) 24.dp else 6.dp,
+                spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), label = "startCorner")
+            val end by animateDpAsState(if (sel || i == options.lastIndex) 24.dp else 6.dp,
+                spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), label = "endCorner")
+            val bg by animateColorAsState(if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer, label = "segmentBg")
+            val fg by animateColorAsState(if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer, label = "segmentFg")
+            Box(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end))
+                    .background(bg).selectable(selected = sel, onClick = { onSelect(i) }, role = Role.RadioButton),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
     }
