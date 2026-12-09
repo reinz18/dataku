@@ -265,18 +265,8 @@ fun Ring(
     wavy: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val track = color.copy(alpha = 0.18f)
+    val track = if (wavy) MaterialTheme.colorScheme.outlineVariant else color.copy(alpha = 0.18f)
     val shown = animatedFloat(progress.coerceIn(0f, 1f), 1000)
-    val phaseState: State<Float> = if (wavy) {
-        rememberInfiniteTransition(label = "wave").animateFloat(
-            initialValue = 0f,
-            targetValue = (2.0 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Restart),
-            label = "phase"
-        )
-    } else {
-        remember { mutableStateOf(0f) }
-    }
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             if (blob) {
@@ -286,16 +276,15 @@ fun Ring(
                 )
             }
             val w = stroke.toPx()
-            val phase = phaseState.value.toDouble()
-            val rad = (this.size.minDimension - w) / 2f - w * 0.35f
+            val rad = if (wavy) this.size.minDimension * (56f / 144f) else (this.size.minDimension - w) / 2f - w * 0.35f
             val cx = this.size.width / 2f
             val cy = this.size.height / 2f
             val sweep = 360f * shown
-            val gap = 12f
+            val gap = if (wavy) 10f else 12f
             val ts = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
             // jalur sisa (abu-abu), disisakan celah di kedua ujung
-            if (sweep < 1f) {
+            if (sweep <= 0f) {
                 drawArc(track, 0f, 360f, false, Offset(cx - rad, cy - rad), Size(rad * 2, rad * 2), style = ts)
             } else {
                 val tSweep = 360f - sweep - 2 * gap
@@ -307,23 +296,24 @@ fun Ring(
                 }
             }
             // progres bergelombang
-            if (sweep >= 1f && !wavy) {
+            if (sweep > 0f && !wavy) {
                 drawArc(color, -90f, sweep, false, Offset(cx - rad, cy - rad), Size(rad * 2, rad * 2), style = ts)
             }
-            if (sweep >= 1f && wavy) {
-                val waves = if (this.size.minDimension > 300f) 12 else 6
-                val amp = w * 0.32f
+            if (sweep > 0f && wavy) {
+                val waves = 16
+                val amp = 3.dp.toPx()
                 val path = Path()
                 var a = 0f
                 var first = true
-                while (a <= sweep) {
+                val steps = kotlin.math.ceil(sweep / 0.75f).toInt().coerceAtLeast(1)
+                for (step in 0..steps) {
+                    a = sweep * step / steps
                     val ang = Math.toRadians(a.toDouble())
                     val th = Math.toRadians((-90f + a).toDouble())
-                    val r = rad + amp * sin(waves * ang - phase)
+                    val r = rad + amp * sin(waves * ang)
                     val x = cx + (r * cos(th)).toFloat()
                     val y = cy + (r * sin(th)).toFloat()
                     if (first) { path.moveTo(x, y); first = false } else path.lineTo(x, y)
-                    a += 2f
                 }
                 drawPath(path, color, style = ts)
             }
@@ -404,52 +394,34 @@ fun HistChart(bars: List<HistBar>, modifier: Modifier = Modifier) {
 }
 
 
-/**
- * Bar pemakaian bergelombang ala Material 3 (tipis): garis isi bergelombang, celah, jalur sisa, dan titik henti di ujung.
- * Animasi: panjang isi memakai kurva emphasized dari pemanggil; amplitudo gelombang tumbuh lembut saat tampil,
- * gelombang menggeser lalu melambat sampai diam (hemat tenaga), dan menjadi datar mendekati 0% dan 100%.
- */
+/** Wavy quota bar: remaining track only, with rounded ends and a clear gap. */
 @Composable
 fun WavyLinearProgress(progress: Float, color: Color, track: Color, modifier: Modifier = Modifier) {
-    val phaseAnim = remember { Animatable(0f) }
-    val ampAnim = remember { Animatable(0f) }
-    LaunchedEffect(progress) {
-        launch { ampAnim.animateTo(1f, tween(700, easing = EmphasizedEasing)) }
-        phaseAnim.animateTo(
-            phaseAnim.value + (2.0 * PI).toFloat() * 2f,
-            tween(2600, easing = FastOutSlowInEasing)
-        )
-    }
     Canvas(modifier) {
-        val phase = phaseAnim.value
         val stroke = 4.dp.toPx()
-        val wl = 30.dp.toPx()
-        val w = size.width
+        val wl = 22.dp.toPx()
         val cy = size.height / 2f
+        val left = stroke / 2f
+        val right = size.width - left
+        val span = (right - left).coerceAtLeast(0f)
         val p = progress.coerceIn(0f, 1f)
-        val prog = w * p
-        val edge = (minOf(p, 1f - p) / 0.06f).coerceIn(0f, 1f)
-        val amp = 2.5.dp.toPx() * ampAnim.value * edge
-        val gap = 6.dp.toPx()
-        val stopR = 2.dp.toPx()
-
-        if (prog > 2f) {
+        val filled = span * p
+        val amp = 3.dp.toPx().coerceAtMost((cy - left).coerceAtLeast(0f))
+        val gap = 9.dp.toPx()
+        if (p > 0f && span > 0f) {
             val path = Path()
-            var x = 0f
-            var first = true
-            while (x <= prog) {
-                val y = cy + amp * sin((x / wl) * 2f * PI.toFloat() - phase)
-                if (first) { path.moveTo(x, y); first = false } else path.lineTo(x, y)
-                x += 2f
+            val steps = ceil(filled / 0.75.dp.toPx()).toInt().coerceAtLeast(1)
+            for (i in 0..steps) {
+                val x = filled * i / steps
+                val y = cy + amp * sin(x / wl * 2f * PI.toFloat())
+                if (i == 0) path.moveTo(left + x, y) else path.lineTo(left + x, y)
             }
             drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
-        val start = if (prog > 2f) prog + gap else 0f
-        val end = w - stopR * 2f - gap
-        if (start < end) {
-            drawLine(track, Offset(start, cy), Offset(end, cy), stroke, StrokeCap.Round)
+        val start = if (p > 0f) left + filled + gap else left
+        if (p < 1f && start < right) {
+            drawLine(track, Offset(start, cy), Offset(right, cy), stroke, StrokeCap.Round)
         }
-        drawCircle(color, stopR, Offset(w - stopR, cy))
     }
 }
 
