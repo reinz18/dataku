@@ -697,7 +697,7 @@ private fun HistoryScreen(
                 HistChart(daily)
             }
             Column {
-                Text("Pemakai teratas", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Pemakai teratas", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Blokir manual memutus internet aplikasi di Wi-Fi dan data seluler.",
