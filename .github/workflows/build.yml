@@ -57,6 +57,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+      - name: Prepare Google Sans offline font resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install fonttools==4.55.3
+          base='https://raw.githubusercontent.com/google/fonts/d4eb04601981780781306966afb88e876652bab4/ofl/googlesans'
+          curl --fail --retry 3 -L "$base/GoogleSans%5BGRAD%2Copsz%2Cwght%5D.ttf" -o /tmp/google-sans.ttf
+          mkdir -p app/src/main/assets/licenses
+          curl --fail --retry 3 -L "$base/OFL.txt" -o app/src/main/assets/licenses/google-sans-OFL.txt
+          python - <<'PY'
+          from fontTools.ttLib import TTFont
+          from fontTools.varLib.instancer import instantiateVariableFont
+          for name, weight in [('light',300),('regular',400),('medium',500),('semibold',600),('bold',700),('extrabold',800)]:
+              font = TTFont('/tmp/google-sans.ttf')
+              axes = {a.axisTag: a.defaultValue for a in font['fvar'].axes}
+              axis = next(a for a in font['fvar'].axes if a.axisTag == 'wght')
+              axes['wght'] = min(axis.maxValue, max(axis.minValue, weight))
+              instantiateVariableFont(font, axes, inplace=True)
+              font.save('app/src/main/res/font/gs_' + name + '.ttf')
+          PY
       - name: Run unit tests
         shell: bash
         run: |

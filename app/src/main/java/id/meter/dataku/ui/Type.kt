@@ -7,12 +7,12 @@ import androidx.compose.ui.text.font.FontWeight
 import id.meter.dataku.R
 
 val GoogleSansFlex = FontFamily(
-    Font(R.font.gsf_light, FontWeight.Light),
-    Font(R.font.gsf_regular, FontWeight.Normal),
-    Font(R.font.gsf_medium, FontWeight.Medium),
-    Font(R.font.gsf_semibold, FontWeight.SemiBold),
-    Font(R.font.gsf_bold, FontWeight.Bold),
-    Font(R.font.gsf_extrabold, FontWeight.ExtraBold)
+    Font(R.font.gs_light, FontWeight.Light),
+    Font(R.font.gs_regular, FontWeight.Normal),
+    Font(R.font.gs_medium, FontWeight.Medium),
+    Font(R.font.gs_semibold, FontWeight.SemiBold),
+    Font(R.font.gs_bold, FontWeight.Bold),
+    Font(R.font.gs_extrabold, FontWeight.ExtraBold)
 )
 
 private val base = Typography()
